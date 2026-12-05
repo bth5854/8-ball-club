@@ -26,3 +26,31 @@ footer{text-align:center;color:#647b85;font:700 10px 'Barlow Condensed';letter-s
 @media(max-width:700px){.guidebar{align-items:flex-start}.guide-keys{display:none}.local-tools{align-items:flex-start;flex-wrap:wrap;gap:10px}.update-notes{padding:11px}}
 
 .group-label{color:#8df0b8!important;font-weight:800;margin-top:5px}.guidebar{flex-wrap:wrap}.guidebar>div:nth-child(2){min-width:0;flex:1}
+
+
+/* Visual polish: cleaner studio backdrop, stronger hierarchy, and restrained motion. */
+body{background:radial-gradient(ellipse at 12% 18%,#1a3b3b70 0,transparent 34%),radial-gradient(ellipse at 88% 72%,#183b4b66 0,transparent 38%),linear-gradient(135deg,#070c11 0%,#101b23 48%,#080e14 100%);background-attachment:fixed}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.13;background-image:linear-gradient(#a9d9d21a 1px,transparent 1px),linear-gradient(90deg,#a9d9d21a 1px,transparent 1px);background-size:46px 46px;mask-image:linear-gradient(to bottom,black,transparent 78%)}
+.bgglow{background:radial-gradient(ellipse at 50% 48%,#1d65501a,transparent 55%),radial-gradient(ellipse at 82% 12%,#3d87901c,transparent 34%)}
+.shell{max-width:1200px}
+.logo{border-radius:14px;box-shadow:0 8px 30px #43c6a633,0 0 0 5px #69e0b40b}
+.glass{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-color:#45606b88;box-shadow:0 18px 55px #0005,inset 0 1px #ffffff0c}
+.lobby{position:relative;overflow:hidden}
+.lobby:before{content:"8";position:absolute;right:22px;top:-44px;font:900 230px/.95 'Barlow Condensed';color:#a5ffe00a;pointer-events:none}
+.intro,.lobby>label,.lobby-actions,.rules-mini{position:relative}
+.intro h2{letter-spacing:-1.4px}
+.feature-pills span,.update-chips span{transition:background .18s,border-color .18s}
+.feature-pills span:hover,.update-chips span:hover{background:#24443f;border-color:#4c8b78}
+input{background:#091218;border-color:#40545d}
+button:focus-visible,input:focus-visible{outline:2px solid #80ebc4;outline-offset:3px}
+.topline,.guidebar,.bottom,.update-notes{border-color:#40576199}
+.table-shell{background:linear-gradient(135deg,#354d55,#111d22 48%,#354b52);border-color:#78918f;box-shadow:0 28px 70px #000a,0 0 0 1px #ffffff08,inset 0 1px 2px #ffffff45}
+.table-rail{background:linear-gradient(135deg,#243b31,#101e19);box-shadow:inset 0 0 0 1px #c29b6b,inset 0 0 26px #000c}
+.turn.my-turn{box-shadow:0 0 22px #69e0b41a}
+.primary{box-shadow:0 8px 24px #40c4a533,inset 0 1px #ffffff55}
+.primary:hover{box-shadow:0 11px 30px #40c4a555,inset 0 1px #ffffff66}
+.guide-icon{flex:0 0 27px;box-shadow:0 0 18px #69e0b41c}
+.status-dot{flex:0 0 8px}
+#toast{backdrop-filter:blur(12px)}
+@media(max-width:700px){.lobby:before{font-size:170px;right:8px;top:-22px}.shell{padding-top:14px}.glass{backdrop-filter:blur(10px)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
