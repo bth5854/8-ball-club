@@ -28,7 +28,7 @@ function rack(){
  return b;
 }
 function stopped(b){return b.every(x=>x.pocketed||(Math.abs(x.vx)<STOP&&Math.abs(x.vy)<STOP))}
-function snapshot(r){return {shotInProgress:!!r.shotInProgress,code:r.code,players:r.players.map(id=>({id,name:r.names[id]})),balls:r.balls,turn:r.turn,status:r.status,winner:r.winner,groups:r.groups,ballInHand:r.ballInHand,notice:r.notice};}
+function snapshot(r){return {shotInProgress:!!r.shotInProgress,code:r.code,players:r.players.map(id=>({id,name:r.names[id]})),balls:r.balls,turn:r.turn,status:r.status,winner:r.winner,groups:r.groups,ballInHand:r.ballInHand,rematchVotes:r.rematchVotes||[],notice:r.notice};}
 function send(r){io.to(r.code).emit("state",snapshot(r))}
 function roomFor(socket){for(const r of rooms.values())if(r.players.includes(socket.id))return r;return null}
 function simulateShot(r, shooter, angle, power){
@@ -95,7 +95,7 @@ function simulateShot(r, shooter, angle, power){
 }
 io.on("connection",socket=>{
  socket.on("createRoom",name=>{
-  const c=code(),r={code:c,players:[socket.id],names:{[socket.id]:String(name||"플레이어 1").slice(0,12)},balls:rack(),turn:socket.id,status:"waiting",winner:null,groups:{},assigned:false,ballInHand:null,shotInProgress:false,notice:"친구가 입장하면 게임이 시작돼."};
+  const c=code(),r={code:c,players:[socket.id],names:{[socket.id]:String(name||"플레이어 1").slice(0,12)},balls:rack(),turn:socket.id,status:"waiting",winner:null,groups:{},assigned:false,ballInHand:null,rematchVotes:[],shotInProgress:false,notice:"친구가 입장하면 게임이 시작돼."};
   rooms.set(c,r);socket.join(c);send(r);
  });
  socket.on("joinRoom",({code:c,name})=>{
@@ -111,6 +111,21 @@ io.on("connection",socket=>{
   r.status="playing";
   r.notice="게임 시작! 흰 공을 당겨서 쳐 봐.";
   send(r);});
+ socket.on("requestRematch",()=>{
+  const r=roomFor(socket);
+  if(!r||r.status!=="finished"||r.players.length!==2)return;
+  if(!r.rematchVotes)r.rematchVotes=[];
+  if(r.rematchVotes.includes(socket.id))return;
+  r.rematchVotes.push(socket.id);
+  if(r.rematchVotes.length===2){
+   r.balls=rack();r.turn=r.players[0];r.status="playing";r.winner=null;
+   r.groups={};r.assigned=false;r.ballInHand=null;r.shotInProgress=false;
+   r.rematchVotes=[];r.notice="두 플레이어가 재대결에 동의했어. 새 게임 시작!";
+  }else{
+   r.notice="한 명이 재대결을 요청했어. 상대의 동의를 기다리는 중.";
+  }
+  send(r);
+ });
  socket.on("shoot",({angle,power})=>{
   const r=roomFor(socket);if(!r||r.status!=="playing"||r.turn!==socket.id||r.ballInHand||r.shotInProgress)return;
   if(!Number.isFinite(angle)||!Number.isFinite(power))return;
@@ -129,7 +144,7 @@ io.on("connection",socket=>{
   const r=roomFor(socket);if(!r)return;
   r.players=r.players.filter(id=>id!==socket.id);
   if(!r.players.length)rooms.delete(r.code);
-  else{r.status="waiting";r.turn=r.players[0];r.notice="상대가 나갔어. 방은 대기 상태야.";send(r)}
+  else{r.status="waiting";r.turn=r.players[0];r.rematchVotes=[];r.notice="상대가 나갔어. 방은 대기 상태야.";send(r)}
  });
 });
 const PORT=process.env.PORT||3000;server.listen(PORT, "0.0.0.0", () => {
