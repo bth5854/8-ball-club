@@ -1,6 +1,6 @@
 const socket=io({transports:["websocket","polling"],upgrade:true}),$=id=>document.getElementById(id),canvas=$("table"),ctx=canvas.getContext("2d",{alpha:false,desynchronized:true});
 const W=900,H=500,R=12,pockets=[[45,45],[450,40],[855,45],[45,455],[450,460],[855,455]],colors={cue:"#f7f7ef",eight:"#17191d",solid:"#e9b949",stripe:"#4b91d2"};
-let state=null,code=null,balls=[],drag=false,start=null,current=null,shotLocked=false,raf=0,predicted=null,localMax=false;
+let state=null,code=null,balls=[],drag=false,start=null,current=null,placementPoint=null,shotLocked=false,raf=0,predicted=null,localMax=false;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const isLocal=["localhost","127.0.0.1","::1"].includes(location.hostname);
 if(isLocal){$("localTools").classList.remove("hidden");$("maxPower").addEventListener("change",e=>localMax=e.target.checked)}
@@ -33,7 +33,7 @@ socket.on("state",s=>{
  rematch.textContent=votes.includes(socket.id)?"재대결 요청 완료 · 상대 대기":votes.some(id=>id!==socket.id)?"상대가 요청함 · 재대결 수락":"재대결 요청";
  rematch.disabled=votes.includes(socket.id);
  $("help").textContent=placing?"빈 위치를 한 번 클릭해 흰 공을 놓아줘.":s.status==="waiting"?"초대 코드를 친구에게 보내줘.":mine?"흰 공을 뒤로 당겼다가 놓으면 쳐져.":"상대가 샷을 준비하고 있어.";
- predicted=null;drag=false;scheduleDraw();
+ predicted=null;drag=false;placementPoint=null;scheduleDraw();
 });
 $("create").onclick=()=>socket.emit("createRoom",$("nickname").value.trim()||"플레이어");
 $("join").onclick=()=>{const c=$("roomCode").value.trim().toUpperCase();if(c.length!==6){toast("초대 코드 6자리를 입력해줘.");return}socket.emit("joinRoom",{code:c,name:$("nickname").value.trim()||"플레이어"})};
@@ -75,12 +75,13 @@ function drawAim(){
  const pct=clamp(dist/130,0,1),power=localMax?16:clamp(dist*.12,1,16);
  ctx.save();rr(ctx,330,475,240,9,5);ctx.fillStyle="#071a12";ctx.fill();const pg=ctx.createLinearGradient(330,0,570,0);pg.addColorStop(0,"#8ccf8b");pg.addColorStop(1,"#e5d77a");rr(ctx,332,477,236*pct,5,3);ctx.fillStyle=pg;ctx.fill();ctx.fillStyle="#e9f4e8";ctx.font="700 10px sans-serif";ctx.textAlign="center";ctx.fillText("POWER · "+Math.round(power/16*100)+"%",450,468);ctx.restore();
 }
-function drawPlacement(){if(!state||state.ballInHand!==socket.id)return;ctx.save();ctx.strokeStyle="#a8f4d7aa";ctx.lineWidth=2;ctx.setLineDash([6,6]);rr(ctx,65,65,770,370,10);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#d9fff0";ctx.font="bold 13px sans-serif";ctx.textAlign="center";ctx.fillText("빈 곳을 클릭해 흰 공 배치",450,82);ctx.restore()}
+function drawPlacement(){if(!state||state.ballInHand!==socket.id)return;ctx.save();ctx.strokeStyle="#a8f4d7aa";ctx.lineWidth=2;ctx.setLineDash([6,6]);rr(ctx,65,65,770,370,10);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#d9fff0";ctx.font="bold 13px sans-serif";ctx.textAlign="center";ctx.fillText("빈 곳을 클릭해 흰 공 배치",450,82);if(placementPoint){const p=placementPoint,overlap=balls.some(b=>b.id!==0&&!b.pocketed&&Math.hypot(p.x-b.x,p.y-b.y)<R*2+2);ctx.globalAlpha=.55;ctx.beginPath();ctx.arc(p.x,p.y,R,0,Math.PI*2);ctx.fillStyle=overlap?"#ff7272":"#f4fff8";ctx.fill();ctx.globalAlpha=1;ctx.setLineDash([3,3]);ctx.strokeStyle=overlap?"#ff9b9b":"#a8f4d7";ctx.lineWidth=2;ctx.stroke()}ctx.restore()}
 function drawResult(){if(!state||state.status!=="finished")return;ctx.save();ctx.fillStyle="#06120dcc";ctx.fillRect(0,0,W,H);const win=state.winner===socket.id;rr(ctx,270,178,360,144,22);ctx.fillStyle="#10251f";ctx.fill();ctx.strokeStyle=win?"#76e5b5":"#e17b83";ctx.lineWidth=2;ctx.stroke();ctx.textAlign="center";ctx.fillStyle=win?"#8cf0c3":"#ff9ba2";ctx.font="900 52px sans-serif";ctx.fillText(win?"WIN":"LOSE",450,245);ctx.fillStyle="#e6f2ed";ctx.font="600 14px sans-serif";ctx.fillText(win?"멋진 승리야!":"다음 판에서 다시 도전해 봐.",450,282);ctx.restore()}
 function draw(){raf=0;ctx.drawImage(tableLayer,0,0);if(drag)drawAim();drawPlacement();balls.forEach(drawBall);drawResult()}
 function scheduleDraw(){if(!raf)raf=requestAnimationFrame(draw)}
 function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
-canvas.addEventListener("pointerdown",e=>{if(!state||state.status!=="playing"||state.turn!==socket.id||shotLocked)return;const p=point(e);if(state.ballInHand===socket.id){socket.emit("placeCue",p);return}const cue=balls.find(b=>b.id===0);if(!cue||cue.pocketed||Math.hypot(p.x-cue.x,p.y-cue.y)>25)return;drag=true;start=p;current=p;predicted=null;canvas.setPointerCapture(e.pointerId);scheduleDraw()});
-canvas.addEventListener("pointermove",e=>{if(!drag)return;current=point(e);const dx=start.x-current.x,dy=start.y-current.y,dist=Math.hypot(dx,dy);predicted=dist>5?predict(Math.atan2(dy,dx),localMax?16:clamp(dist*.12,1,16)):null;scheduleDraw()});
+canvas.addEventListener("pointerdown",e=>{if(!state||state.status!=="playing"||state.turn!==socket.id||shotLocked)return;const p=point(e);if(state.ballInHand===socket.id){placementPoint=null;socket.emit("placeCue",p);scheduleDraw();return}const cue=balls.find(b=>b.id===0);if(!cue||cue.pocketed||Math.hypot(p.x-cue.x,p.y-cue.y)>25)return;drag=true;start=p;current=p;predicted=null;canvas.setPointerCapture(e.pointerId);scheduleDraw()});
+canvas.addEventListener("pointermove",e=>{if(!drag){if(state?.ballInHand===socket.id){placementPoint=point(e);scheduleDraw()}return}current=point(e);const dx=start.x-current.x,dy=start.y-current.y,dist=Math.hypot(dx,dy);predicted=dist>5?predict(Math.atan2(dy,dx),localMax?16:clamp(dist*.12,1,16)):null;scheduleDraw()});
+canvas.addEventListener("pointerleave",()=>{if(!drag){placementPoint=null;scheduleDraw()}});
 function release(e){if(!drag)return;drag=false;const p=point(e),dx=start.x-p.x,dy=start.y-p.y,dist=Math.hypot(dx,dy);if(dist>5&&!shotLocked){shotLocked=true;socket.emit("shoot",{angle:Math.atan2(dy,dx),power:localMax?16:clamp(dist*.12,1,16)})}start=null;current=null;predicted=null;scheduleDraw()}
 canvas.addEventListener("pointerup",release);canvas.addEventListener("pointercancel",release);scheduleDraw();
