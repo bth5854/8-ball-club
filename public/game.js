@@ -4,7 +4,16 @@ let state=null,code=null,balls=[],drag=false,start=null,current=null,shotLocked=
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const isLocal=["localhost","127.0.0.1","::1"].includes(location.hostname);
 if(isLocal){$("localTools").classList.remove("hidden");$("maxPower").addEventListener("change",e=>localMax=e.target.checked)}
-socket.on("connect",()=>{$("connection").innerHTML="<i></i> 서버 연결됨";$("connection").classList.add("online")});
+const invitedRoom=new URLSearchParams(location.search).get("room")?.trim().toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+let inviteJoined=false;
+if(invitedRoom&&invitedRoom.length===6)$("roomCode").value=invitedRoom;
+socket.on("connect",()=>{
+ $("connection").innerHTML="<i></i> 서버 연결됨";$("connection").classList.add("online");
+ if(invitedRoom&&invitedRoom.length===6&&!inviteJoined){
+  inviteJoined=true;
+  socket.emit("joinRoom",{code:invitedRoom,name:$("nickname").value.trim()||"플레이어"});
+ }
+});
 socket.on("disconnect",()=>{$("connection").textContent="연결 끊김";$("connection").classList.remove("online");shotLocked=false});
 socket.on("errorMessage",t=>{shotLocked=false;toast(t)});
 socket.on("state",s=>{
@@ -29,7 +38,7 @@ socket.on("state",s=>{
 $("create").onclick=()=>socket.emit("createRoom",$("nickname").value.trim()||"플레이어");
 $("join").onclick=()=>{const c=$("roomCode").value.trim().toUpperCase();if(c.length!==6){toast("초대 코드 6자리를 입력해줘.");return}socket.emit("joinRoom",{code:c,name:$("nickname").value.trim()||"플레이어"})};
 $("roomCode").addEventListener("input",e=>e.target.value=e.target.value.replace(/[^a-z0-9]/gi,"").toUpperCase().slice(0,6));
-$("copy").onclick=async()=>{if(!code)return;try{await navigator.clipboard.writeText(code);toast("초대 코드 "+code+" 복사 완료")}catch{toast("초대 코드: "+code)}};
+$("copy").onclick=async()=>{if(!code)return;const invite=new URL(location.href);invite.searchParams.set("room",code);try{await navigator.clipboard.writeText(invite.toString());toast("친구 초대 링크 복사 완료")}catch{toast("초대 코드: "+code)}};
 $("rematch").onclick=()=>{if(state?.status==="finished"&&!state.rematchVotes?.includes(socket.id))socket.emit("requestRematch")};
 $("reset").onclick=()=>{$("game").classList.add("hidden");$("lobby").classList.remove("hidden");state=null;code=null;drag=false;predicted=null;scheduleDraw()};
 function toast(t){$("toast").textContent=t;$("toast").classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("toast").classList.remove("show"),2300)}
