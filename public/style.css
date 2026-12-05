@@ -54,3 +54,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #80ebc4;outline-offse
 #toast{backdrop-filter:blur(12px)}
 @media(max-width:700px){.lobby:before{font-size:170px;right:8px;top:-22px}.shell{padding-top:14px}.glass{backdrop-filter:blur(10px)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Clear feedback for actions waiting on the other player. */
+button:disabled{opacity:.52;cursor:not-allowed;filter:saturate(.55);transform:none!important;box-shadow:none!important}
