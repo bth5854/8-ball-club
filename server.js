@@ -35,7 +35,7 @@ function simulateShot(r, shooter, angle, power){
  r.shotInProgress=true;
  let cue=r.balls.find(b=>b.id===0); cue.vx=Math.cos(angle)*power;cue.vy=Math.sin(angle)*power;
  const before=r.balls.map(b=>({...b})), pocketed=[];
- let firstContact=null;
+ let firstContact=null,railAfterContact=false;
  let steps=0;
  const tick=()=>{
   let moving=false;
@@ -43,10 +43,10 @@ function simulateShot(r, shooter, angle, power){
    if(b.pocketed)continue;
    b.x+=b.vx;b.y+=b.vy;b.vx*=FRICTION;b.vy*=FRICTION;
    if(Math.hypot(b.vx,b.vy)<STOP){b.vx=0;b.vy=0}else moving=true;
-   if(b.x<R+38){b.x=R+38;b.vx=Math.abs(b.vx)*.88}
-   if(b.x>W-R-38){b.x=W-R-38;b.vx=-Math.abs(b.vx)*.88}
-   if(b.y<R+38){b.y=R+38;b.vy=Math.abs(b.vy)*.88}
-   if(b.y>H-R-38){b.y=H-R-38;b.vy=-Math.abs(b.vy)*.88}
+   if(b.x<R+38){if(firstContact!==null)railAfterContact=true;b.x=R+38;b.vx=Math.abs(b.vx)*.88}
+   if(b.x>W-R-38){if(firstContact!==null)railAfterContact=true;b.x=W-R-38;b.vx=-Math.abs(b.vx)*.88}
+   if(b.y<R+38){if(firstContact!==null)railAfterContact=true;b.y=R+38;b.vy=Math.abs(b.vy)*.88}
+   if(b.y>H-R-38){if(firstContact!==null)railAfterContact=true;b.y=H-R-38;b.vy=-Math.abs(b.vy)*.88}
    for(const [px,py] of POCKETS){if(Math.hypot(b.x-px,b.y-py)<21){b.pocketed=true;b.vx=b.vy=0;pocketed.push(b.id);break}}
   }
   for(let i=0;i<r.balls.length;i++)for(let j=i+1;j<r.balls.length;j++){
@@ -73,7 +73,8 @@ function simulateShot(r, shooter, angle, power){
     (!r.assigned&&firstContact===8) ||
     (clearedGroup&&firstContact!==8) ||
     (r.assigned&&myGroup&&remainingBefore>0&&(!firstBall||firstBall.type!==myGroup));
-  const foul=cueScratch||wrongFirstHit;
+  const noRailAfterContact=objPocketed.length===0&&!railAfterContact;
+  const foul=cueScratch||wrongFirstHit||noRailAfterContact;
   if(!r.assigned&&!foul){
    const first=objPocketed.find(id=>id!==8);
    if(first){r.groups[shooter]=first<8?"solid":"stripe";r.groups[opponent]=first<8?"stripe":"solid";r.assigned=true;myGroup=r.groups[shooter]}
@@ -85,7 +86,7 @@ function simulateShot(r, shooter, angle, power){
    else {r.status="finished";r.winner=opponent;r.notice="8번 공을 넣었지만 파울이거나 그룹 공이 남아 있어. 상대 승리!"}
   }else if(foul){
    cue.pocketed=false;cue.x=245;cue.y=250;cue.vx=cue.vy=0;r.ballInHand=opponent;r.turn=opponent;
-   r.notice=cueScratch?"파울! 흰 공이 빠졌어. 상대에게 공 배치권이 넘어가.":firstContact===null?"파울! 첫 번째로 맞힌 공이 없어. 상대에게 공 배치권이 넘어가.":clearedGroup&&firstContact!==8?"파울! 내 그룹 공을 모두 넣었으니 8번 공을 먼저 맞혀야 해. 상대에게 공 배치권이 넘어가.":"파울! 먼저 맞혀야 할 공이 아니야. 상대에게 공 배치권이 넘어가.";
+   r.notice=cueScratch?"파울! 흰 공이 빠졌어. 상대에게 공 배치권이 넘어가.":firstContact===null?"파울! 첫 번째로 맞힌 공이 없어. 상대에게 공 배치권이 넘어가.":clearedGroup&&firstContact!==8?"파울! 내 그룹 공을 모두 넣었으니 8번 공을 먼저 맞혀야 해. 상대에게 공 배치권이 넘어가.":noRailAfterContact?"파울! 공이 들어가지 않았고, 접촉 후 쿠션에도 닿지 않았어. 상대에게 공 배치권이 넘어가.":"파울! 먼저 맞혀야 할 공이 아니야. 상대에게 공 배치권이 넘어가.";
   }else{
    r.turn=ownPocketed.length>0?shooter:opponent;r.notice=ownPocketed.length>0?"자기 공을 넣었어. 한 번 더!":"상대 차례야.";
   }
