@@ -18,7 +18,7 @@ socket.on("state",s=>{
  $("status").textContent=s.status==="finished"?(s.winner===socket.id?"🎉 승리!":"이번 판은 졌어."):(s.notice||"게임 중");
  const placing=s.ballInHand===socket.id;
  $("guideTitle").textContent=placing?"흰 공 배치 모드":s.shotInProgress?"샷 진행 중":mine?"내 차례 · 샷 준비":"상대 차례";
- $("guideText").textContent=placing?"테이블 안의 빈 곳을 한 번 클릭해 흰 공을 배치해. 배치하면 다시 잡을 수 없어.":s.shotInProgress?"공이 멈출 때까지 기다려 줘. 연속 입력은 잠겨 있어.":s.status==="waiting"?"초대 코드를 친구에게 보내고 입장을 기다려.":mine?"흰 공을 누른 채 뒤로 당겨. 점선은 예상 궤적, 아래 게이지는 타격 파워야.":"상대가 샷을 준비하고 있어. 네 차례가 되면 조준할 수 있어.";
+ $("guideText").textContent=placing?"테이블 안의 빈 곳을 한 번 클릭해 흰 공을 배치해. 배치하면 다시 잡을 수 없어.":s.shotInProgress?"공이 멈출 때까지 기다려 줘. 연속 입력은 잠겨 있어.":s.status==="waiting"?"초대 코드를 친구에게 보내고 입장을 기다려.":mine?"흰 공을 누른 채 뒤로 당겨. 짧은 조준선 색으로 첫 충돌 공을 확인하고, 아래 게이지로 파워를 조절해.":"상대가 샷을 준비하고 있어. 네 차례가 되면 조준할 수 있어.";
  $("help").textContent=placing?"빈 위치를 한 번 클릭해 흰 공을 놓아줘.":s.status==="waiting"?"초대 코드를 친구에게 보내줘.":mine?"흰 공을 뒤로 당겼다가 놓으면 쳐져.":"상대가 샷을 준비하고 있어.";
  predicted=null;drag=false;scheduleDraw();
 });
