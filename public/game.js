@@ -1,9 +1,9 @@
 const socket=io({transports:["websocket","polling"],upgrade:true}),$=id=>document.getElementById(id),canvas=$("table"),ctx=canvas.getContext("2d",{alpha:false,desynchronized:true});
 const W=900,H=500,R=12,pockets=[[45,45],[450,40],[855,45],[45,455],[450,460],[855,455]],colors={cue:"#f7f7ef",eight:"#17191d",solid:"#e9b949",stripe:"#4b91d2"};
-let state=null,code=null,balls=[],drag=false,start=null,current=null,shotLocked=false,raf=0,predicted=null,localMax=false,showPath=true;
+let state=null,code=null,balls=[],drag=false,start=null,current=null,shotLocked=false,raf=0,predicted=null,localMax=false;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const isLocal=["localhost","127.0.0.1","::1"].includes(location.hostname);
-if(isLocal){$("localTools").classList.remove("hidden");$("maxPower").addEventListener("change",e=>localMax=e.target.checked);$("showPath").addEventListener("change",e=>{showPath=e.target.checked;scheduleDraw()})}
+if(isLocal){$("localTools").classList.remove("hidden");$("maxPower").addEventListener("change",e=>localMax=e.target.checked)}
 socket.on("connect",()=>{$("connection").innerHTML="<i></i> 서버 연결됨";$("connection").classList.add("online")});
 socket.on("disconnect",()=>{$("connection").textContent="연결 끊김";$("connection").classList.remove("online");shotLocked=false});
 socket.on("errorMessage",t=>{shotLocked=false;toast(t)});
