@@ -20,7 +20,10 @@ socket.on("state",s=>{
  $("guideTitle").textContent=placing?"흰 공 배치 모드":s.shotInProgress?"샷 진행 중":mine?"내 차례 · 샷 준비":"상대 차례";
  $("guideText").textContent=placing?"테이블 안의 빈 곳을 한 번 클릭해 흰 공을 배치해. 배치하면 다시 잡을 수 없어.":s.shotInProgress?"공이 멈출 때까지 기다려 줘. 연속 입력은 잠겨 있어.":s.status==="waiting"?"초대 코드를 친구에게 보내고 입장을 기다려.":mine?"흰 공을 누른 채 뒤로 당겨. 짧은 조준선 색으로 첫 충돌 공을 확인하고, 아래 게이지로 파워를 조절해.":"상대가 샷을 준비하고 있어. 네 차례가 되면 조준할 수 있어.";
  const rematch=$("rematch"),votes=s.rematchVotes||[];
- rematch.classList.toggle("hidden",s.status!=="finished");\n rematch.textContent=votes.includes(socket.id)?"재대결 요청 완료 · 상대 대기":votes.some(id=>id!==socket.id)?"상대가 요청함 · 재대결 수락":"재대결 요청";\n rematch.disabled=votes.includes(socket.id);\n $("help").textContent=placing?"빈 위치를 한 번 클릭해 흰 공을 놓아줘.":s.status==="waiting"?"초대 코드를 친구에게 보내줘.":mine?"흰 공을 뒤로 당겼다가 놓으면 쳐져.":"상대가 샷을 준비하고 있어.";
+ rematch.classList.toggle("hidden",s.status!=="finished");
+ rematch.textContent=votes.includes(socket.id)?"재대결 요청 완료 · 상대 대기":votes.some(id=>id!==socket.id)?"상대가 요청함 · 재대결 수락":"재대결 요청";
+ rematch.disabled=votes.includes(socket.id);
+ $("help").textContent=placing?"빈 위치를 한 번 클릭해 흰 공을 놓아줘.":s.status==="waiting"?"초대 코드를 친구에게 보내줘.":mine?"흰 공을 뒤로 당겼다가 놓으면 쳐져.":"상대가 샷을 준비하고 있어.";
  predicted=null;drag=false;scheduleDraw();
 });
 $("create").onclick=()=>socket.emit("createRoom",$("nickname").value.trim()||"플레이어");
