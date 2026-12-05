@@ -34,7 +34,8 @@ function roomFor(socket){for(const r of rooms.values())if(r.players.includes(soc
 function simulateShot(r, shooter, angle, power){
  r.shotInProgress=true;
  let cue=r.balls.find(b=>b.id===0); cue.vx=Math.cos(angle)*power;cue.vy=Math.sin(angle)*power;
- const before=r.balls.map(b=>({...b})), pocketed=[];
+ const pocketed=[];
+ let firstContact=null;
  let steps=0;
  const tick=()=>{
   let moving=false;
@@ -51,7 +52,9 @@ function simulateShot(r, shooter, angle, power){
   for(let i=0;i<r.balls.length;i++)for(let j=i+1;j<r.balls.length;j++){
    const a=r.balls[i],b=r.balls[j];if(a.pocketed||b.pocketed)continue;
    let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
-   if(d>0&&d<2*R){const nx=dx/d,ny=dy/d,ov=(2*R-d)/2;a.x-=nx*ov;a.y-=ny*ov;b.x+=nx*ov;b.y+=ny*ov;const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel>0){a.vx-=rel*nx;a.vy-=rel*ny;b.vx+=rel*nx;b.vy+=rel*ny}}
+   if(d>0&&d<2*R){
+    if(firstContact===null){if(a.id===0&&b.id!==0)firstContact=b.id;else if(b.id===0&&a.id!==0)firstContact=a.id;}
+    const nx=dx/d,ny=dy/d,ov=(2*R-d)/2;a.x-=nx*ov;a.y-=ny*ov;b.x+=nx*ov;b.y+=ny*ov;const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel>0){a.vx-=rel*nx;a.vy-=rel*ny;b.vx+=rel*nx;b.vy+=rel*ny}}
   }
   steps++;
   if(moving&&steps<1800){setTimeout(tick,16); if(steps%3===0)send(r);return}
@@ -62,18 +65,25 @@ function simulateShot(r, shooter, angle, power){
   const objPocketed=pocketed.filter(id=>id>0);
   const eight=objPocketed.includes(8);
   let myGroup=r.groups[shooter], opponent=r.players.find(id=>id!==shooter);
-  let foul=cueScratch;
-  if(!r.assigned){
+  const firstBall=r.balls.find(b=>b.id===firstContact);
+  const remainingBefore=r.balls.filter(b=>!b.pocketed&&b.id!==0&&b.id!==8&&
+    (!myGroup||(myGroup==="solid"?b.id<8:b.id>8))).length;
+  const wrongFirstHit=firstContact===null ||
+    (!r.assigned&&firstContact===8) ||
+    (r.assigned&&myGroup&&remainingBefore>0&&firstBall&&firstBall.type!==myGroup);
+  const foul=cueScratch||wrongFirstHit;
+  if(!r.assigned&&!foul){
    const first=objPocketed.find(id=>id!==8);
    if(first){r.groups[shooter]=first<8?"solid":"stripe";r.groups[opponent]=first<8?"stripe":"solid";r.assigned=true;myGroup=r.groups[shooter]}
   }
   const ownPocketed=objPocketed.filter(id=>id!==8&&(!myGroup|| (myGroup==="solid"?id<8:id>8)));
   const remaining=r.balls.filter(b=>!b.pocketed&&b.id!==0&&b.id!==8&&(!myGroup||(myGroup==="solid"?b.id<8:b.id>8))).length;
   if(eight){
-   if(remaining===0&&!cueScratch){r.status="finished";r.winner=shooter;r.notice="마지막 8번 공을 넣었어! 승리!"}
-   else {r.status="finished";r.winner=opponent;r.notice="그룹 공을 다 넣기 전에 8번 공을 넣었어."}
-  }else if(cueScratch){
-   cue.pocketed=false;cue.x=245;cue.y=250;cue.vx=cue.vy=0;r.ballInHand=opponent;r.turn=opponent;r.notice="파울! 흰 공이 빠져 상대에게 공 배치권이 넘어갔어."
+   if(remaining===0&&!foul){r.status="finished";r.winner=shooter;r.notice="마지막 8번 공을 합법적으로 넣었어! 승리!"}
+   else {r.status="finished";r.winner=opponent;r.notice="8번 공을 넣었지만 파울이거나 그룹 공이 남아 있어. 상대 승리!"}
+  }else if(foul){
+   cue.pocketed=false;cue.x=245;cue.y=250;cue.vx=cue.vy=0;r.ballInHand=opponent;r.turn=opponent;
+   r.notice=cueScratch?"파울! 흰 공이 빠졌어. 상대에게 공 배치권이 넘어가.":firstContact===null?"파울! 첫 번째로 맞힌 공이 없어. 상대에게 공 배치권이 넘어가.":"파울! 먼저 맞혀야 할 공이 아니야. 상대에게 공 배치권이 넘어가.";
   }else{
    r.turn=ownPocketed.length>0?shooter:opponent;r.notice=ownPocketed.length>0?"자기 공을 넣었어. 한 번 더!":"상대 차례야.";
   }
