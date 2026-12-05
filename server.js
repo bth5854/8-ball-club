@@ -18,7 +18,7 @@ app.use(express.static("public"));
 
 const rooms = new Map(), W = 900, H = 500;
 
-const R=12, FRICTION=.992, STOP=.055, POCKETS=[[45,45],[450,40],[855,45],[45,455],[450,460],[855,455]];
+const R=12, FRICTION=.992, BALL_RESTITUTION=.97, RAIL_RESTITUTION=.90, STOP=.055, POCKETS=[[45,45],[450,40],[855,45],[45,455],[450,460],[855,455]];
 const code=()=>crypto.randomBytes(3).toString("hex").toUpperCase();
 function rack(){
  const b=[{id:0,x:245,y:250,vx:0,vy:0,r:R,type:"cue",pocketed:false}];
@@ -43,10 +43,10 @@ function simulateShot(r, shooter, angle, power){
    if(b.pocketed)continue;
    b.x+=b.vx;b.y+=b.vy;b.vx*=FRICTION;b.vy*=FRICTION;
    if(Math.hypot(b.vx,b.vy)<STOP){b.vx=0;b.vy=0}else moving=true;
-   if(b.x<R+38){if(firstContact!==null)railAfterContact=true;b.x=R+38;b.vx=Math.abs(b.vx)*.88}
-   if(b.x>W-R-38){if(firstContact!==null)railAfterContact=true;b.x=W-R-38;b.vx=-Math.abs(b.vx)*.88}
-   if(b.y<R+38){if(firstContact!==null)railAfterContact=true;b.y=R+38;b.vy=Math.abs(b.vy)*.88}
-   if(b.y>H-R-38){if(firstContact!==null)railAfterContact=true;b.y=H-R-38;b.vy=-Math.abs(b.vy)*.88}
+   if(b.x<R+38){if(firstContact!==null)railAfterContact=true;b.x=R+38;b.vx=Math.abs(b.vx)*RAIL_RESTITUTION}
+   if(b.x>W-R-38){if(firstContact!==null)railAfterContact=true;b.x=W-R-38;b.vx=-Math.abs(b.vx)*RAIL_RESTITUTION}
+   if(b.y<R+38){if(firstContact!==null)railAfterContact=true;b.y=R+38;b.vy=Math.abs(b.vy)*RAIL_RESTITUTION}
+   if(b.y>H-R-38){if(firstContact!==null)railAfterContact=true;b.y=H-R-38;b.vy=-Math.abs(b.vy)*RAIL_RESTITUTION}
    for(const [px,py] of POCKETS){if(Math.hypot(b.x-px,b.y-py)<21){b.pocketed=true;b.vx=b.vy=0;pocketed.push(b.id);break}}
   }
   for(let i=0;i<r.balls.length;i++)for(let j=i+1;j<r.balls.length;j++){
@@ -54,7 +54,7 @@ function simulateShot(r, shooter, angle, power){
    let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
    if(d>0&&d<2*R){
     if(firstContact===null){if(a.id===0&&b.id!==0)firstContact=b.id;else if(b.id===0&&a.id!==0)firstContact=a.id;}
-    const nx=dx/d,ny=dy/d,ov=(2*R-d)/2;a.x-=nx*ov;a.y-=ny*ov;b.x+=nx*ov;b.y+=ny*ov;const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel>0){a.vx-=rel*nx;a.vy-=rel*ny;b.vx+=rel*nx;b.vy+=rel*ny}}
+    const nx=dx/d,ny=dy/d,overlap=2*R-d,correction=(overlap/2)+.01;a.x-=nx*correction;a.y-=ny*correction;b.x+=nx*correction;b.y+=ny*correction;const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel>0){const impulse=rel*(1+BALL_RESTITUTION)/2;a.vx-=impulse*nx;a.vy-=impulse*ny;b.vx+=impulse*nx;b.vy+=impulse*ny}}
   }
   steps++;
   if(moving&&steps<1800){setTimeout(tick,16); if(steps%3===0)send(r);return}
