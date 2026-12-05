@@ -34,7 +34,7 @@ function roomFor(socket){for(const r of rooms.values())if(r.players.includes(soc
 function simulateShot(r, shooter, angle, power){
  r.shotInProgress=true;
  let cue=r.balls.find(b=>b.id===0); cue.vx=Math.cos(angle)*power;cue.vy=Math.sin(angle)*power;
- const pocketed=[];
+ const before=r.balls.map(b=>({...b})), pocketed=[];
  let firstContact=null;
  let steps=0;
  const tick=()=>{
@@ -66,7 +66,7 @@ function simulateShot(r, shooter, angle, power){
   const eight=objPocketed.includes(8);
   let myGroup=r.groups[shooter], opponent=r.players.find(id=>id!==shooter);
   const firstBall=r.balls.find(b=>b.id===firstContact);
-  const remainingBefore=r.balls.filter(b=>!b.pocketed&&b.id!==0&&b.id!==8&&
+  const remainingBefore=before.filter(b=>!b.pocketed&&b.id!==0&&b.id!==8&&
     (!myGroup||(myGroup==="solid"?b.id<8:b.id>8))).length;
   const wrongFirstHit=firstContact===null ||
     (!r.assigned&&firstContact===8) ||
