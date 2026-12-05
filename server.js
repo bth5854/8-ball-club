@@ -18,13 +18,13 @@ app.use(express.static("public"));
 
 const rooms = new Map(), W = 900, H = 500;
 
-const R=10, FRICTION=.992, STOP=.055, POCKETS=[[45,45],[450,40],[855,45],[45,455],[450,460],[855,455]];
+const R=12, FRICTION=.992, STOP=.055, POCKETS=[[45,45],[450,40],[855,45],[45,455],[450,460],[855,455]];
 const code=()=>crypto.randomBytes(3).toString("hex").toUpperCase();
 function rack(){
  const b=[{id:0,x:245,y:250,vx:0,vy:0,r:R,type:"cue",pocketed:false}];
  const rows=[[0,0],[1,-.5],[1,.5],[2,-1],[2,0],[2,1],[3,-1.5],[3,-.5],[3,.5],[3,1.5],[4,-2],[4,-1],[4,0],[4,1],[4,2]];
  const ids=[1,9,2,10,8,3,11,4,12,5,13,6,14,7,15];
- rows.forEach(([c,y],i)=>{const id=ids[i];b.push({id,x:610+c*18,y:250+y*20,vx:0,vy:0,r:R,type:id===8?"eight":id<8?"solid":"stripe",pocketed:false})});
+ rows.forEach(([c,y],i)=>{const id=ids[i];b.push({id,x:610+c*23,y:250+y*24,vx:0,vy:0,r:R,type:id===8?"eight":id<8?"solid":"stripe",pocketed:false})});
  return b;
 }
 function stopped(b){return b.every(x=>x.pocketed||(Math.abs(x.vx)<STOP&&Math.abs(x.vy)<STOP))}
