@@ -68,9 +68,11 @@ function simulateShot(r, shooter, angle, power){
   const firstBall=r.balls.find(b=>b.id===firstContact);
   const remainingBefore=before.filter(b=>!b.pocketed&&b.id!==0&&b.id!==8&&
     (!myGroup||(myGroup==="solid"?b.id<8:b.id>8))).length;
+  const clearedGroup=r.assigned&&myGroup&&remainingBefore===0;
   const wrongFirstHit=firstContact===null ||
     (!r.assigned&&firstContact===8) ||
-    (r.assigned&&myGroup&&remainingBefore>0&&firstBall&&firstBall.type!==myGroup);
+    (clearedGroup&&firstContact!==8) ||
+    (r.assigned&&myGroup&&remainingBefore>0&&(!firstBall||firstBall.type!==myGroup));
   const foul=cueScratch||wrongFirstHit;
   if(!r.assigned&&!foul){
    const first=objPocketed.find(id=>id!==8);
@@ -83,7 +85,7 @@ function simulateShot(r, shooter, angle, power){
    else {r.status="finished";r.winner=opponent;r.notice="8번 공을 넣었지만 파울이거나 그룹 공이 남아 있어. 상대 승리!"}
   }else if(foul){
    cue.pocketed=false;cue.x=245;cue.y=250;cue.vx=cue.vy=0;r.ballInHand=opponent;r.turn=opponent;
-   r.notice=cueScratch?"파울! 흰 공이 빠졌어. 상대에게 공 배치권이 넘어가.":firstContact===null?"파울! 첫 번째로 맞힌 공이 없어. 상대에게 공 배치권이 넘어가.":"파울! 먼저 맞혀야 할 공이 아니야. 상대에게 공 배치권이 넘어가.";
+   r.notice=cueScratch?"파울! 흰 공이 빠졌어. 상대에게 공 배치권이 넘어가.":firstContact===null?"파울! 첫 번째로 맞힌 공이 없어. 상대에게 공 배치권이 넘어가.":clearedGroup&&firstContact!==8?"파울! 내 그룹 공을 모두 넣었으니 8번 공을 먼저 맞혀야 해. 상대에게 공 배치권이 넘어가.":"파울! 먼저 맞혀야 할 공이 아니야. 상대에게 공 배치권이 넘어가.";
   }else{
    r.turn=ownPocketed.length>0?shooter:opponent;r.notice=ownPocketed.length>0?"자기 공을 넣었어. 한 번 더!":"상대 차례야.";
   }
