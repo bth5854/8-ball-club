@@ -18,7 +18,7 @@ app.use(express.static("public"));
 
 const rooms = new Map(), W = 900, H = 500;
 
-const R=12, FRICTION=.992, BALL_RESTITUTION=.97, RAIL_RESTITUTION=.90, STOP=.055, POCKETS=[[45,45],[450,40],[855,45],[45,455],[450,460],[855,455]];
+const R=12, FRICTION=.992, BALL_RESTITUTION=.97, RAIL_RESTITUTION=.90, STOP=.055, POCKETS=[[45,45,25],[450,40,22],[855,45,25],[45,455,25],[450,460,22],[855,455,25]];
 const code=()=>crypto.randomBytes(3).toString("hex").toUpperCase();
 function rack(){
  const b=[{id:0,x:245,y:250,vx:0,vy:0,r:R,type:"cue",pocketed:false}];
@@ -47,7 +47,7 @@ function simulateShot(r, shooter, angle, power){
    if(b.x>W-R-38){if(firstContact!==null)railAfterContact=true;b.x=W-R-38;b.vx=-Math.abs(b.vx)*RAIL_RESTITUTION}
    if(b.y<R+38){if(firstContact!==null)railAfterContact=true;b.y=R+38;b.vy=Math.abs(b.vy)*RAIL_RESTITUTION}
    if(b.y>H-R-38){if(firstContact!==null)railAfterContact=true;b.y=H-R-38;b.vy=-Math.abs(b.vy)*RAIL_RESTITUTION}
-   for(const [px,py] of POCKETS){if(Math.hypot(b.x-px,b.y-py)<21){b.pocketed=true;b.vx=b.vy=0;pocketed.push(b.id);break}}
+   for(const [px,py,radius] of POCKETS){if(Math.hypot(b.x-px,b.y-py)<radius){b.pocketed=true;b.vx=b.vy=0;pocketed.push(b.id);break}}
   }
   for(let i=0;i<r.balls.length;i++)for(let j=i+1;j<r.balls.length;j++){
    const a=r.balls[i],b=r.balls[j];if(a.pocketed||b.pocketed)continue;
