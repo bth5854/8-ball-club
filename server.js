@@ -86,7 +86,7 @@ function simulateShot(r, shooter, angle, power){
    else {r.status="finished";r.winner=opponent;r.notice="8번 공을 넣었지만 파울이거나 그룹 공이 남아 있어. 상대 승리!"}
   }else if(foul){
    cue.pocketed=false;cue.x=245;cue.y=250;cue.vx=cue.vy=0;r.ballInHand=opponent;r.turn=opponent;
-   r.notice=cueScratch?"파울! 흰 공이 빠졌어. 상대에게 공 배치권이 넘어가.":firstContact===null?"파울! 첫 번째로 맞힌 공이 없어. 상대에게 공 배치권이 넘어가.":clearedGroup&&firstContact!==8?"파울! 내 그룹 공을 모두 넣었으니 8번 공을 먼저 맞혀야 해. 상대에게 공 배치권이 넘어가.":noRailAfterContact?"파울! 공이 들어가지 않았고, 접촉 후 쿠션에도 닿지 않았어. 상대에게 공 배치권이 넘어가.":"파울! 먼저 맞혀야 할 공이 아니야. 상대에게 공 배치권이 넘어가.";
+   r.notice=cueScratch?"파울! 흰 공이 빠졌어. 상대에게 공 배치권이 넘어가.":firstContact===null?"파울! 첫 번째로 맞힌 공이 없어. 상대에게 공 배치권이 넘어가.":clearedGroup&&firstContact!==8?"파울! 내 그룹 공을 모두 넣었으니 8번 공을 먼저 맞혀야 해. 상대에게 공 배치권이 넘어가.":noRailAfterContact&&!wrongFirstHit?"파울! 공이 들어가지 않았고, 접촉 후 쿠션에도 닿지 않았어. 상대에게 공 배치권이 넘어가.":"파울! 먼저 맞혀야 할 공이 아니야. 상대에게 공 배치권이 넘어가.";
   }else{
    r.turn=ownPocketed.length>0?shooter:opponent;r.notice=ownPocketed.length>0?"자기 공을 넣었어. 한 번 더!":"상대 차례야.";
   }
