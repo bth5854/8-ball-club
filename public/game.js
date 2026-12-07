@@ -71,10 +71,25 @@ function drawAim(){
  if(hit){
   // 900px table width is approximately 254cm: 11px is about 3cm.
   // Show the object-ball path, starting 3cm beyond the target ball.
-  const lead=R+11,pathLength=112,sx=hit.x+ux*lead,sy=hit.y+uy*lead;
-  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+ux*pathLength,sy+uy*pathLength);
+  const lead=R+11,sx=hit.x+ux*lead,sy=hit.y+uy*lead;
+  // If a cushion is close, extend the guide to it and show a short reflected path.
+  const tx=ux>0?(850-sx)/ux:ux<0?(50-sx)/ux:Infinity;
+  const ty=uy>0?(450-sy)/uy:uy<0?(50-sy)/uy:Infinity;
+  const wallDist=Math.min(tx>0?tx:Infinity,ty>0?ty:Infinity);
+  const showBounce=Number.isFinite(wallDist)&&wallDist<170;
+  const travel=showBounce?wallDist:112,ex=sx+ux*travel,ey=sy+uy*travel;
+  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);
   ctx.strokeStyle=illegal?"#ff5b62":"#8df0bd";ctx.lineWidth=2.6;ctx.lineCap="round";
   ctx.setLineDash([7,5]);ctx.shadowColor=illegal?"#ff3949":"#72f0a5";ctx.shadowBlur=7;ctx.stroke();
+  if(showBounce){
+   const hitX=tx<=ty,hitY=ty<=tx,rx=hitX?-ux:ux,ry=hitY?-uy:uy;
+   const bounceLen=58;
+   ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex+rx*bounceLen,ey+ry*bounceLen);
+   ctx.strokeStyle=illegal?"rgba(255,91,98,.58)":"rgba(141,240,189,.62)";
+   ctx.lineWidth=2;ctx.setLineDash([4,5]);ctx.shadowBlur=3;ctx.stroke();
+   ctx.setLineDash([]);ctx.shadowBlur=0;ctx.beginPath();ctx.arc(ex,ey,3.2,0,Math.PI*2);
+   ctx.fillStyle=illegal?"#ff9a9f":"#d5ffe8";ctx.fill();
+  }
   ctx.setLineDash([]);ctx.shadowBlur=0;ctx.beginPath();ctx.arc(sx,sy,3,0,Math.PI*2);ctx.fillStyle=illegal?"#ff7278":"#baffd5";ctx.fill();
  }
  const back=R+pull+5,len=116,x1=cue.x-ux*back,y1=cue.y-uy*back,x2=x1-ux*len,y2=y1-uy*len;
