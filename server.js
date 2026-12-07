@@ -49,7 +49,7 @@ function stopTurnTimer(r){if(r.turnTimer)clearTimeout(r.turnTimer);r.turnTimer=n
 function startTurnTimer(r){
  stopTurnTimer(r);
  if(r.status!=="playing"||r.shotInProgress||r.players.length!==2)return;
- const token=(r.turnToken||0)+1;r.turnToken=token;r.turnDeadline=Date.now()+15000;
+ const token=(r.turnToken||0)+1;r.turnToken=token;r.turnDeadline=Date.now()+30000;
  r.turnTimer=setTimeout(()=>{
   if(r.turnToken!==token||r.status!=="playing"||r.shotInProgress)return;
   const expired=r.turn,opponent=r.players.find(id=>id!==expired);
@@ -58,7 +58,7 @@ function startTurnTimer(r){
   if(r.ballInHand===expired)r.ballInHand=opponent;
   r.notice="시간 초과! 상대 차례야.";
   startTurnTimer(r);send(r);
- },15000);
+ },30000);
 }
 function simulateShot(r, shooter, angle, power){
  stopTurnTimer(r);
