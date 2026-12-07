@@ -156,6 +156,16 @@ function drawAim(){
 }
 function placementInvalid(p){return p.x<65||p.x>835||p.y<65||p.y>435||balls.some(b=>b.id!==(state?.cueByPlayer?.[socket.id]??0)&&!b.pocketed&&Math.hypot(p.x-b.x,p.y-b.y)<R*2+2)}
 function drawPlacement(){if(!state||state.ballInHand!==socket.id)return;ctx.save();ctx.strokeStyle="#a8f4d7aa";ctx.lineWidth=2;ctx.setLineDash([6,6]);rr(ctx,65,65,770,370,10);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#d9fff0";ctx.font="bold 13px sans-serif";ctx.textAlign="center";ctx.fillText("빈 곳을 클릭해 흰 공 배치",450,82);if(placementPoint){const p=placementPoint,invalid=placementInvalid(p);ctx.globalAlpha=.55;ctx.beginPath();ctx.arc(p.x,p.y,R,0,Math.PI*2);ctx.fillStyle=invalid?"#ff7272":"#f4fff8";ctx.fill();ctx.globalAlpha=1;ctx.setLineDash([3,3]);ctx.strokeStyle=invalid?"#ff9b9b":"#a8f4d7";ctx.lineWidth=2;ctx.stroke()}ctx.restore()}
+function drawTimerAndScore(){
+ if(!state||state.status!=="playing")return;
+ const remaining=state.turnDeadline?Math.max(0,Math.ceil((state.turnDeadline-Date.now())/1000)):15;
+ ctx.save();ctx.textAlign="center";ctx.font="800 17px sans-serif";ctx.fillStyle=remaining<=5?"#ffaaa5":"#f2f7e9";ctx.shadowColor="#06120dcc";ctx.shadowBlur=5;ctx.fillText("남은 시간 "+remaining+"초",450,67);ctx.restore();
+ const flash=state.scoreFlash;
+ if(flash&&Date.now()-flash.at<1900){
+  const alpha=1-Math.max(0,Date.now()-flash.at)/1900;
+  ctx.save();ctx.globalAlpha=alpha;ctx.textAlign="center";ctx.font="900 30px sans-serif";ctx.fillStyle="#ffe58c";ctx.shadowColor="#241b08";ctx.shadowBlur=12;ctx.fillText(flash.text,450,112);ctx.restore();
+ }
+}
 function drawResult(){if(!state||state.status!=="finished")return;ctx.save();ctx.fillStyle="#06120dcc";ctx.fillRect(0,0,W,H);const win=state.winner===socket.id;rr(ctx,270,178,360,144,22);ctx.fillStyle="#10251f";ctx.fill();ctx.strokeStyle=win?"#76e5b5":"#e17b83";ctx.lineWidth=2;ctx.stroke();ctx.textAlign="center";ctx.fillStyle=win?"#8cf0c3":"#ff9ba2";ctx.font="900 52px sans-serif";ctx.fillText(win?"WIN":"LOSE",450,245);ctx.fillStyle="#e6f2ed";ctx.font="600 14px sans-serif";ctx.fillText(win?"멋진 승리야!":"다음 판에서 다시 도전해 봐.",450,282);ctx.restore()}
 function draw(){
  raf=0;ctx.drawImage(tableLayer,0,0);
@@ -163,7 +173,7 @@ function draw(){
  const alpha=state?.shotInProgress?clamp((performance.now()-snapshotAt)/24,0,1):1;
  const displayBalls=balls.map((b,i)=>{const p=previousBalls[i]&&previousBalls[i].id===b.id?previousBalls[i]:b;return {...b,x:p.x+(b.x-p.x)*alpha,y:p.y+(b.y-p.y)*alpha}});
  for(const b of displayBalls){const prev=lastDrawPositions[b.id];if(prev){const dx=b.x-prev.x,dy=b.y-prev.y,dist=Math.hypot(dx,dy);if(dist>.01)rollAngles[b.id]=(rollAngles[b.id]||0)+dist/R}lastDrawPositions[b.id]={x:b.x,y:b.y};}
- displayBalls.forEach(drawBall);drawResult();
+ displayBalls.forEach(drawBall);drawTimerAndScore();drawResult();
  // Keep rendering between server snapshots so movement stays smooth at the display refresh rate.
  if(state?.shotInProgress)raf=requestAnimationFrame(draw);
 }
@@ -180,3 +190,5 @@ window.addEventListener("pointerup",release);
 canvas.addEventListener("pointercancel",cancelDrag);
 canvas.addEventListener("lostpointercapture",cancelDrag);
 scheduleDraw();
+
+setInterval(scheduleDraw,250);
