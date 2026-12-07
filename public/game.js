@@ -187,7 +187,7 @@ function draw(){
  for(const b of displayBalls){const prev=lastDrawPositions[b.id];if(prev){const dx=b.x-prev.x,dy=b.y-prev.y,dist=Math.hypot(dx,dy);if(dist>.01)rollAngles[b.id]=(rollAngles[b.id]||0)+dist/R}lastDrawPositions[b.id]={x:b.x,y:b.y};}
  displayBalls.forEach(drawBall);drawVisualEffects();drawShotFeedback();drawTimerAndScore();drawResult();
  // Keep rendering between server snapshots so movement stays smooth at the display refresh rate.
- if(state?.shotInProgress)raf=requestAnimationFrame(draw);
+ if(state?.shotInProgress||visualEffects.length||shotFeedback)raf=requestAnimationFrame(draw);
 }
 function drawVisualEffects(){
  const now=performance.now();visualEffects=visualEffects.filter(e=>now-e.born<520);
