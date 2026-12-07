@@ -62,7 +62,7 @@ function simulateShot(r, shooter, angle, power){
     const nx=dx/d,ny=dy/d,overlap=2*R-d,correction=(overlap/2)+.01;a.x-=nx*correction;a.y-=ny*correction;b.x+=nx*correction;b.y+=ny*correction;const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel>0){const impulse=rel*(1+BALL_RESTITUTION)/2;a.vx-=impulse*nx;a.vy-=impulse*ny;b.vx+=impulse*nx;b.vy+=impulse*ny}}
   }
   steps++;
-  if(moving&&steps<1800){setTimeout(tick,16); if(steps%2===0)send(r);return}
+  if(moving&&steps<1800){setTimeout(tick,16); send(r);return}
   finish();
  };
  function finish(){
