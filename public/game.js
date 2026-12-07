@@ -98,8 +98,14 @@ function draw(){
 }
 function scheduleDraw(){if(!raf)raf=requestAnimationFrame(draw)}
 function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
-canvas.addEventListener("pointerdown",e=>{if(!state||state.status!=="playing"||state.turn!==socket.id||shotLocked)return;const p=point(e);if(state.ballInHand===socket.id){placementPoint=p;if(placementInvalid(p)){toast("테이블 안의 다른 공과 겹치지 않는 곳을 골라줘.");scheduleDraw();return}placementPoint=null;socket.emit("placeCue",p);scheduleDraw();return}const cue=balls.find(b=>b.id===0);if(!cue||cue.pocketed||Math.hypot(p.x-cue.x,p.y-cue.y)>25)return;drag=true;start=p;current=p;predicted=null;canvas.setPointerCapture(e.pointerId);scheduleDraw()});
-canvas.addEventListener("pointermove",e=>{if(!drag){if(state?.ballInHand===socket.id){placementPoint=point(e);scheduleDraw()}return}current=point(e);const dx=start.x-current.x,dy=start.y-current.y,dist=Math.hypot(dx,dy);predicted=dist>5?predict(Math.atan2(dy,dx),localMax?16:clamp(dist*.12,1,16)):null;scheduleDraw()});
+function dragPoint(e){const p=point(e);return{x:clamp(p.x,40,860),y:clamp(p.y,40,460)}}
+canvas.addEventListener("pointerdown",e=>{if(!state||state.status!=="playing"||state.turn!==socket.id||shotLocked)return;const p=point(e);if(state.ballInHand===socket.id){placementPoint=p;if(placementInvalid(p)){toast("테이블 안의 다른 공과 겹치지 않는 곳을 골라줘.");scheduleDraw();return}placementPoint=null;socket.emit("placeCue",p);scheduleDraw();return}const cue=balls.find(b=>b.id===0);if(!cue||cue.pocketed||Math.hypot(p.x-cue.x,p.y-cue.y)>25)return;drag=true;start=p;current=p;predicted=null;try{canvas.setPointerCapture(e.pointerId)}catch{}scheduleDraw()});
+canvas.addEventListener("pointermove",e=>{if(!drag){if(state?.ballInHand===socket.id){placementPoint=point(e);scheduleDraw()}return}current=dragPoint(e);const dx=start.x-current.x,dy=start.y-current.y,dist=Math.hypot(dx,dy);predicted=dist>5?predict(Math.atan2(dy,dx),localMax?16:clamp(dist*.12,1,16)):null;scheduleDraw()});
 canvas.addEventListener("pointerleave",()=>{if(!drag){placementPoint=null;scheduleDraw()}});
-function release(e){if(!drag)return;drag=false;const p=point(e),dx=start.x-p.x,dy=start.y-p.y,dist=Math.hypot(dx,dy);if(dist>5&&!shotLocked){shotLocked=true;socket.emit("shoot",{angle:Math.atan2(dy,dx),power:localMax?16:clamp(dist*.12,1,16)})}start=null;current=null;predicted=null;scheduleDraw()}
-canvas.addEventListener("pointerup",release);canvas.addEventListener("pointercancel",release);scheduleDraw();
+function cancelDrag(){if(!drag)return;drag=false;start=null;current=null;predicted=null;scheduleDraw()}
+function release(e){if(!drag)return;const p=dragPoint(e),dx=start.x-p.x,dy=start.y-p.y,dist=Math.hypot(dx,dy);drag=false;if(dist>5&&!shotLocked){shotLocked=true;socket.emit("shoot",{angle:Math.atan2(dy,dx),power:localMax?16:clamp(dist*.12,1,16)})}start=null;current=null;predicted=null;scheduleDraw()}
+canvas.addEventListener("pointerup",release);
+window.addEventListener("pointerup",release);
+canvas.addEventListener("pointercancel",cancelDrag);
+canvas.addEventListener("lostpointercapture",cancelDrag);
+scheduleDraw();
