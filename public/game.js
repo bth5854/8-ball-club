@@ -84,7 +84,7 @@ function drawBall(b){
  }
  // Thin reflective rim gives the ball a rounded, lacquered finish.
  ctx.beginPath();ctx.arc(b.x,b.y,R-.45,0,Math.PI*2);ctx.strokeStyle="#ffffffa8";ctx.lineWidth=.65;ctx.stroke();
- if(b.type!=="cue"&&b.type!=="yellowCue"){
+ if(b.type!=="cue"&&b.type!=="yellowCue"&&b.type!=="red"){
   ctx.beginPath();ctx.arc(b.x,b.y,5.1,0,Math.PI*2);ctx.fillStyle="#fffdf5";ctx.fill();
   ctx.fillStyle="#172019";ctx.font="900 6.5px Arial,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(b.id,b.x,b.y+.25);
  }
