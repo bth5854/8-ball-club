@@ -1,6 +1,6 @@
 const socket=io({transports:["websocket","polling"],upgrade:true}),$=id=>document.getElementById(id),canvas=$("table"),ctx=canvas.getContext("2d",{alpha:false,desynchronized:true});
 const W=900,H=500,R=12,pockets=[[45,45],[450,40],[855,45],[45,455],[450,460],[855,455]],colors={cue:"#f7f7ef",yellowCue:"#f1c84b",red:"#d83b3b",eight:"#17191d",solid:"#e9b949",stripe:"#4b91d2"};
-let state=null,code=null,balls=[],previousBalls=[],snapshotAt=0,rollAngles={},lastDrawPositions={},tableMode=null,drag=false,start=null,current=null,placementPoint=null,shotLocked=false,raf=0,predicted=null,localMax=false;
+let state=null,code=null,balls=[],previousBalls=[],snapshotAt=0,rollAngles={},lastDrawPositions={},tableMode=null,drag=false,start=null,current=null,placementPoint=null,shotLocked=false,raf=0,predicted=null,localMax=false,visualEffects=[],shotFeedback=null,audioContext=null;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const isLocal=["localhost","127.0.0.1","::1"].includes(location.hostname);
 if(isLocal){$("localTools").classList.remove("hidden");$("maxPower").addEventListener("change",e=>localMax=e.target.checked)}
@@ -18,7 +18,10 @@ socket.on("disconnect",()=>{$("connection").textContent="연결 끊김";$("conne
 socket.on("errorMessage",t=>{shotLocked=false;toast(t)});
 socket.on("roomClosed",()=>{$("game").classList.add("hidden");$("lobby").classList.remove("hidden");state=null;code=null;drag=false;shotLocked=false;predicted=null;toast("방이 종료됐어.");scheduleDraw()});
 socket.on("state",s=>{
- state=s;code=s.code;previousBalls=balls.length?balls.map(b=>({...b})):s.balls.map(b=>({...b}));balls=s.balls.map(b=>({...b}));snapshotAt=performance.now();shotLocked=!!s.shotInProgress;
+ state=s;code=s.code;previousBalls=balls.length?balls.map(b=>({...b})):s.balls.map(b=>({...b}));
+ // 서버 스냅샷에서 새로 포켓된 공을 찾아 포켓 연출을 한 번만 생성한다.
+ for(const old of previousBalls){const now=s.balls.find(b=>b.id===old.id);if(now?.pocketed&&!old.pocketed){const pocket=pockets.reduce((best,p)=>Math.hypot(p[0]-old.x,p[1]-old.y)<Math.hypot(best[0]-old.x,best[1]-old.y)?p:best,pockets[0]);visualEffects.push({type:"pocket",x:old.x,y:old.y,tx:pocket[0],ty:pocket[1],born:performance.now(),id:old.id});}}
+ balls=s.balls.map(b=>({...b}));snapshotAt=performance.now();shotLocked=!!s.shotInProgress;
  $("lobby").classList.add("hidden");$("game").classList.remove("hidden");$("codeLabel").textContent=code;
  const me=s.players.find(p=>p.id===socket.id),op=s.players.find(p=>p.id!==socket.id),mine=s.turn===socket.id;
  $("meName").textContent=me?.name||"나";$("opName").textContent=op?.name||"입장 대기";
@@ -130,6 +133,11 @@ function drawAim(){
  const own=state.groups?.[socket.id],hit=predicted?.firstHit==null?null:balls.find(b=>b.id===predicted.firstHit);
  const illegal=!!(own&&hit&&((own==="solid"&&hit.type==="stripe")||(own==="stripe"&&hit.type==="solid")));
  ctx.save();
+ // 큐를 당기는 동안 수구의 진행 방향을 항상 표시한다. 첫 충돌이 없어도 쿠션 직전까지 안내한다.
+ let aimDistance=760;
+ if(hit){const ox=hit.x-cue.x,oy=hit.y-cue.y,proj=ox*ux+oy*uy,perp=Math.abs(ox*uy-oy*ux);if(proj>0&&perp<=R*2)aimDistance=Math.max(0,proj-Math.sqrt(Math.max(0,(R*2)**2-perp**2)));}
+ else {const tx=ux>0?(835-cue.x)/ux:ux<0?(65-cue.x)/ux:Infinity,ty=uy>0?(435-cue.y)/uy:uy<0?(65-cue.y)/uy:Infinity;aimDistance=Math.min(tx>0?tx:Infinity,ty>0?ty:Infinity,760);}
+ ctx.beginPath();ctx.moveTo(cue.x+ux*(R+2),cue.y+uy*(R+2));ctx.lineTo(cue.x+ux*Math.max(R+3,aimDistance),cue.y+uy*Math.max(R+3,aimDistance));ctx.strokeStyle="#fff4c5";ctx.lineWidth=2.2;ctx.setLineDash([8,6]);ctx.shadowColor="#fff0a0";ctx.shadowBlur=7;ctx.stroke();ctx.setLineDash([]);ctx.shadowBlur=0;
  if(state.mode==="fourball"){
   ctx.save();ctx.beginPath();ctx.moveTo(cue.x+ux*(R+3),cue.y+uy*(R+3));
   const rayEnd=hit?Math.max(R+4,Math.hypot(hit.x-cue.x,hit.y-cue.y)-R):150;
@@ -177,10 +185,16 @@ function draw(){
  const alpha=state?.shotInProgress?clamp((performance.now()-snapshotAt)/24,0,1):1;
  const displayBalls=balls.map((b,i)=>{const p=previousBalls[i]&&previousBalls[i].id===b.id?previousBalls[i]:b;return {...b,x:p.x+(b.x-p.x)*alpha,y:p.y+(b.y-p.y)*alpha}});
  for(const b of displayBalls){const prev=lastDrawPositions[b.id];if(prev){const dx=b.x-prev.x,dy=b.y-prev.y,dist=Math.hypot(dx,dy);if(dist>.01)rollAngles[b.id]=(rollAngles[b.id]||0)+dist/R}lastDrawPositions[b.id]={x:b.x,y:b.y};}
- displayBalls.forEach(drawBall);drawTimerAndScore();drawResult();
+ displayBalls.forEach(drawBall);drawVisualEffects();drawShotFeedback();drawTimerAndScore();drawResult();
  // Keep rendering between server snapshots so movement stays smooth at the display refresh rate.
  if(state?.shotInProgress)raf=requestAnimationFrame(draw);
 }
+function drawVisualEffects(){
+ const now=performance.now();visualEffects=visualEffects.filter(e=>now-e.born<520);
+ for(const e of visualEffects){const t=clamp((now-e.born)/520,0,1);ctx.save();ctx.globalAlpha=1-t;const x=e.x+(e.tx-e.x)*t*.72,y=e.y+(e.ty-e.y)*t*.72;ctx.beginPath();ctx.arc(x,y,R*(1-t*.78),0,Math.PI*2);ctx.fillStyle=e.id===8?"#34383d":e.id===1||e.id===2?"#d83b3b":"#e8d49a";ctx.shadowColor="#fff0b0";ctx.shadowBlur=10*(1-t);ctx.fill();ctx.beginPath();ctx.arc(e.tx,e.ty,7+18*t,0,Math.PI*2);ctx.strokeStyle="#f5dba8";ctx.lineWidth=2;ctx.stroke();ctx.restore();}
+}
+function drawShotFeedback(){if(!shotFeedback)return;const t=(performance.now()-shotFeedback.born)/190;if(t>=1){shotFeedback=null;return;}const cue=balls.find(b=>b.id===shotFeedback.cueId);if(!cue)return;const a=shotFeedback.angle,ux=Math.cos(a),uy=Math.sin(a),back=(1-t)*Math.min(17,5+shotFeedback.power*.65);ctx.save();ctx.globalAlpha=1-t;ctx.beginPath();ctx.moveTo(cue.x-ux*(R+back),cue.y-uy*(R+back));ctx.lineTo(cue.x-ux*(R+back+76),cue.y-uy*(R+back+76));ctx.strokeStyle="#e9c58f";ctx.lineWidth=5;ctx.lineCap="round";ctx.shadowColor="#ffd99c";ctx.shadowBlur=7;ctx.stroke();ctx.restore();}
+function playCueImpact(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioContext)audioContext=new AC();if(audioContext.state==="suspended")audioContext.resume();const osc=audioContext.createOscillator(),gain=audioContext.createGain(),now=audioContext.currentTime;osc.type="triangle";osc.frequency.setValueAtTime(125,now);osc.frequency.exponentialRampToValueAtTime(48,now+.085);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.11,now+.006);gain.gain.exponentialRampToValueAtTime(.0001,now+.11);osc.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+.12);}catch{}}
 function scheduleDraw(){if(!raf)raf=requestAnimationFrame(draw)}
 function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 function dragPoint(e){return point(e)}
@@ -188,7 +202,7 @@ canvas.addEventListener("pointerdown",e=>{if(!state||state.status!=="playing"||s
 canvas.addEventListener("pointermove",e=>{if(!drag){if(state?.ballInHand===socket.id){placementPoint=point(e);scheduleDraw()}return}current=dragPoint(e);const dx=start.x-current.x,dy=start.y-current.y,dist=Math.hypot(dx,dy);predicted=dist>5?predict(Math.atan2(dy,dx),localMax?18:clamp(dist*.135,1,18)):null;scheduleDraw()});
 canvas.addEventListener("pointerleave",()=>{if(!drag){placementPoint=null;scheduleDraw()}});
 function cancelDrag(){if(!drag)return;drag=false;start=null;current=null;predicted=null;scheduleDraw()}
-function release(e){if(!drag)return;const p=dragPoint(e),dx=start.x-p.x,dy=start.y-p.y,dist=Math.hypot(dx,dy);drag=false;if(dist>5&&!shotLocked){shotLocked=true;socket.emit("shoot",{angle:Math.atan2(dy,dx),power:localMax?18:clamp(dist*.135,1,18)})}start=null;current=null;predicted=null;scheduleDraw()}
+function release(e){if(!drag)return;const p=dragPoint(e),dx=start.x-p.x,dy=start.y-p.y,dist=Math.hypot(dx,dy);drag=false;if(dist>5&&!shotLocked){const angle=Math.atan2(dy,dx),power=localMax?18:clamp(dist*.135,1,18),cueId=state?.mode==="fourball"?(state.cueByPlayer?.[socket.id]??0):0;shotFeedback={angle,power,cueId,born:performance.now()};playCueImpact();shotLocked=true;socket.emit("shoot",{angle,power})}start=null;current=null;predicted=null;scheduleDraw()}
 canvas.addEventListener("pointerup",release);
 window.addEventListener("pointerup",release);
 canvas.addEventListener("pointercancel",cancelDrag);
