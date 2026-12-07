@@ -42,10 +42,26 @@ function rack(){
  return b;
 }
 function stopped(b){return b.every(x=>x.pocketed||(Math.abs(x.vx)<STOP&&Math.abs(x.vy)<STOP))}
-function snapshot(r){return {mode:r.mode||"eight",scores:r.scores||{},cueByPlayer:r.cueByPlayer||{},shotInProgress:!!r.shotInProgress,code:r.code,players:r.players.map(id=>({id,name:r.names[id]})),balls:r.balls,turn:r.turn,status:r.status,winner:r.winner,groups:r.groups,ballInHand:r.ballInHand,rematchVotes:r.rematchVotes||[],notice:r.notice};}
+function snapshot(r){return {mode:r.mode||"eight",scores:r.scores||{},cueByPlayer:r.cueByPlayer||{},shotInProgress:!!r.shotInProgress,turnDeadline:r.turnDeadline||null,scoreFlash:r.scoreFlash||null,code:r.code,players:r.players.map(id=>({id,name:r.names[id]})),balls:r.balls,turn:r.turn,status:r.status,winner:r.winner,groups:r.groups,ballInHand:r.ballInHand,rematchVotes:r.rematchVotes||[],notice:r.notice};}
 function send(r){io.to(r.code).emit("state",snapshot(r))}
 function roomFor(socket){for(const r of rooms.values())if(r.players.includes(socket.id))return r;return null}
+function stopTurnTimer(r){if(r.turnTimer)clearTimeout(r.turnTimer);r.turnTimer=null;r.turnDeadline=null}
+function startTurnTimer(r){
+ stopTurnTimer(r);
+ if(r.status!=="playing"||r.shotInProgress||r.players.length!==2)return;
+ const token=(r.turnToken||0)+1;r.turnToken=token;r.turnDeadline=Date.now()+15000;
+ r.turnTimer=setTimeout(()=>{
+  if(r.turnToken!==token||r.status!=="playing"||r.shotInProgress)return;
+  const expired=r.turn,opponent=r.players.find(id=>id!==expired);
+  if(!opponent)return;
+  r.turn=opponent;
+  if(r.ballInHand===expired)r.ballInHand=opponent;
+  r.notice="시간 초과! 상대 차례야.";
+  startTurnTimer(r);send(r);
+ },15000);
+}
 function simulateShot(r, shooter, angle, power){
+ stopTurnTimer(r);
  r.shotInProgress=true;
  const cueId=r.mode==="fourball"?(r.cueByPlayer[shooter]??0):0;
  let cue=r.balls.find(b=>b.id===cueId); cue.vx=Math.cos(angle)*power;cue.vy=Math.sin(angle)*power;
@@ -82,11 +98,11 @@ function simulateShot(r, shooter, angle, power){
   if(r.mode==="fourball"){
    const foul=opponentCueHit||firstContact===null;
    const scored=!foul&&redHits.size===2;
-   if(scored)r.scores[shooter]=(r.scores[shooter]||0)+1;
+   if(scored){r.scores[shooter]=(r.scores[shooter]||0)+1;r.scoreFlash={text:"득점 +1",at:Date.now()};}
    if((r.scores[shooter]||0)>=10){r.status="finished";r.winner=shooter;}
    r.turn=scored?shooter:opponent;
    r.notice=(r.status==="finished"?"10점 달성! 4구 경기에서 승리했어!":foul?(opponentCueHit?"파울! 상대 수구를 먼저 맞혔어.":"파울! 빨간 공을 맞히지 못했어."):(scored?"득점! 빨간 공 두 개를 모두 맞혔어. 계속 공격해!":"득점 실패. 상대 차례야."));
-   r.balls.forEach(b=>{b.vx=0;b.vy=0});r.shotInProgress=false;send(r);return;
+   r.balls.forEach(b=>{b.vx=0;b.vy=0});r.shotInProgress=false;if(r.status==="playing")startTurnTimer(r);send(r);return;
   }
   const objPocketed=pocketed.filter(id=>id>0);
   const eight=objPocketed.includes(8);
@@ -106,6 +122,7 @@ function simulateShot(r, shooter, angle, power){
    if(first){r.groups[shooter]=first<8?"solid":"stripe";r.groups[opponent]=first<8?"stripe":"solid";r.assigned=true;myGroup=r.groups[shooter]}
   }
   const ownPocketed=objPocketed.filter(id=>id!==8&&(!myGroup|| (myGroup==="solid"?id<8:id>8)));
+  if(ownPocketed.length>0&&!foul)r.scoreFlash={text:"득점!",at:Date.now()};
   const remaining=r.balls.filter(b=>!b.pocketed&&b.id!==0&&b.id!==8&&(!myGroup||(myGroup==="solid"?b.id<8:b.id>8))).length;
   if(eight){
    if(remaining===0&&!foul){r.status="finished";r.winner=shooter;r.notice="마지막 8번 공을 합법적으로 넣었어! 승리!"}
@@ -118,6 +135,7 @@ function simulateShot(r, shooter, angle, power){
   }
   r.balls.forEach(b=>{b.vx=0;b.vy=0});
   r.shotInProgress=false;
+  if(r.status==="playing")startTurnTimer(r);else stopTurnTimer(r);
   send(r);
  }
  tick();
@@ -140,6 +158,7 @@ io.on("connection",socket=>{
   socket.join(r.code);
 
   r.status="playing";
+  startTurnTimer(r);
   r.notice=r.mode==="fourball"?"게임 시작! 내 수구로 빨간 공 두 개를 맞혀 득점해 봐.":"게임 시작! 흰 공을 당겨서 쳐 봐.";
   send(r);});
  socket.on("requestRematch",()=>{
@@ -151,7 +170,7 @@ io.on("connection",socket=>{
   if(r.rematchVotes.length===2){
    r.balls=r.mode==="fourball"?fourBallRack():rack();r.turn=r.players[0];r.status="playing";r.winner=null;r.scores={};
    r.groups={};r.assigned=false;r.ballInHand=null;r.shotInProgress=false;
-   r.rematchVotes=[];r.notice="두 플레이어가 재대결에 동의했어. 새 게임 시작!";
+   r.rematchVotes=[];r.scoreFlash=null;r.notice="두 플레이어가 재대결에 동의했어. 새 게임 시작!";startTurnTimer(r);
   }else{
    r.notice="한 명이 재대결을 요청했어. 상대의 동의를 기다리는 중.";
   }
@@ -174,8 +193,8 @@ io.on("connection",socket=>{
  socket.on("disconnect",()=>{
   const r=roomFor(socket);if(!r)return;
   r.players=r.players.filter(id=>id!==socket.id);
-  if(!r.players.length)rooms.delete(r.code);
-  else{r.status="waiting";r.turn=r.players[0];r.rematchVotes=[];r.notice="상대가 나갔어. 방은 대기 상태야.";send(r)}
+  if(!r.players.length){stopTurnTimer(r);rooms.delete(r.code)}
+  else{stopTurnTimer(r);r.status="waiting";r.turn=r.players[0];r.rematchVotes=[];r.notice="상대가 나갔어. 방은 대기 상태야.";send(r)}
  });
 });
 const PORT=process.env.PORT||3000;server.listen(PORT, "0.0.0.0", () => {
