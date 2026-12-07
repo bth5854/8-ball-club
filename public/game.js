@@ -90,7 +90,7 @@ function drawResult(){if(!state||state.status!=="finished")return;ctx.save();ctx
 function draw(){
  raf=0;ctx.drawImage(tableLayer,0,0);
  if(drag)drawAim();drawPlacement();
- const alpha=state?.shotInProgress?clamp((performance.now()-snapshotAt)/48,0,1):1;
+ const alpha=state?.shotInProgress?clamp((performance.now()-snapshotAt)/24,0,1):1;
  const displayBalls=balls.map((b,i)=>{const p=previousBalls[i]&&previousBalls[i].id===b.id?previousBalls[i]:b;return {...b,x:p.x+(b.x-p.x)*alpha,y:p.y+(b.y-p.y)*alpha}});
  displayBalls.forEach(drawBall);drawResult();
  // Keep rendering between server snapshots so movement stays smooth at the display refresh rate.
