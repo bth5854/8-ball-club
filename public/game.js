@@ -110,12 +110,15 @@ function predict(angle,power){
  const dx=Math.cos(angle),dy=Math.sin(angle);let best=null,bestT=Infinity;
  for(const b of balls){if(b.id===cueId||b.pocketed||(state?.mode==="fourball"&&b.id===3-cueId))continue;const ox=b.x-cue.x,oy=b.y-cue.y,t=ox*dx+oy*dy;if(t<=0)continue;const perp=Math.abs(ox*dy-oy*dx);if(perp<=R*2){const hit=t-Math.sqrt(Math.max(0,(R*2)**2-perp**2));if(hit<bestT){bestT=hit;best=b}}}
  if(!best)return {firstHit:null,cuePath:null,objectPath:null};
- const nx=best.x-cue.x,ny=best.y-cue.y,nd=Math.hypot(nx,ny)||1,nux=nx/nd,nuy=ny/nd;
  const contact=Math.max(0,bestT),cx=cue.x+dx*contact,cy=cue.y+dy*contact;
+ // 충돌 순간의 두 공 중심을 잇는 법선으로 실제 반발 방향을 계산.
+ const nx=best.x-cx,ny=best.y-cy,nd=Math.hypot(nx,ny)||1,nux=nx/nd,nuy=ny/nd;
  const normalSpeed=dx*nux+dy*nuy;
- let tx=dx-normalSpeed*nux,ty=dy-normalSpeed*nuy,tl=Math.hypot(tx,ty);
- if(tl>.08){tx/=tl;ty/=tl}else{tx=ty=0}
- return {firstHit:best.id,cuePath:{x:cx,y:cy,dx:tx,dy:ty},objectPath:{x:best.x+nux*(R*2),y:best.y+nuy*(R*2),dx:nux,dy:nuy}};
+ // 서버와 같은 공 반발계수(.94), 같은 질량의 충돌 근사.
+ const impulse=Math.max(0,normalSpeed)*(1+.94)/2;
+ let outX=dx-impulse*nux,outY=dy-impulse*nuy,outLen=Math.hypot(outX,outY);
+ if(outLen>.035){outX/=outLen;outY/=outLen}else{outX=outY=0}
+ return {firstHit:best.id,cuePath:{x:cx,y:cy,dx:outX,dy:outY},objectPath:{x:best.x+nux*(R*2),y:best.y+nuy*(R*2),dx:nux,dy:nuy}};
 }
 function strokePath(points,color,width,dash){if(!points||points.length<2)return;ctx.save();ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash||[]);ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke();ctx.restore()}
 function drawAim(){
@@ -133,9 +136,9 @@ function drawAim(){
  }
  if(hit){
   // 11 canvas pixels are approximately 3cm on this table.
-  const guideLength=27.5,guide=predicted; // 수구의 충돌 후 표시선만 2.5배
+  const cueGuideLength=41.25,objectGuideLength=27.5,guide=predicted; // 수구 경로 표시선을 기존보다 1.5배 연장
   if(guide?.cuePath&&Math.hypot(guide.cuePath.dx,guide.cuePath.dy)>.05){
-   const p=guide.cuePath,ex=p.x+p.dx*guideLength,ey=p.y+p.dy*guideLength;
+   const p=guide.cuePath,ex=p.x+p.dx*cueGuideLength,ey=p.y+p.dy*cueGuideLength;
    const hitDistance=Math.hypot(hit.x-cue.x,hit.y-cue.y)-R;
    ctx.beginPath();ctx.moveTo(cue.x+ux*hitDistance,cue.y+uy*hitDistance);ctx.lineTo(p.x,p.y);
    ctx.strokeStyle="#f4f0c2";ctx.lineWidth=2.1;ctx.setLineDash([5,4]);ctx.shadowColor="#f5e7a1";ctx.shadowBlur=5;ctx.stroke();
@@ -143,7 +146,7 @@ function drawAim(){
    ctx.setLineDash([]);ctx.shadowBlur=0;ctx.beginPath();ctx.arc(p.x,p.y,2.7,0,Math.PI*2);ctx.fillStyle="#fff2b5";ctx.fill();
   }
   const op=guide?.objectPath||{x:hit.x+ux*(R*2),y:hit.y+uy*(R*2),dx:ux,dy:uy};
-  ctx.beginPath();ctx.moveTo(op.x,op.y);ctx.lineTo(op.x+op.dx*guideLength,op.y+op.dy*guideLength);
+  ctx.beginPath();ctx.moveTo(op.x,op.y);ctx.lineTo(op.x+op.dx*objectGuideLength,op.y+op.dy*objectGuideLength);
   ctx.strokeStyle=illegal?"#ff7278":"#8df0bd";ctx.lineWidth=2.6;ctx.lineCap="round";ctx.setLineDash([3,3]);ctx.shadowColor=illegal?"#ff3949":"#72f0a5";ctx.shadowBlur=6;ctx.stroke();
   ctx.setLineDash([]);ctx.shadowBlur=0;ctx.beginPath();ctx.arc(op.x,op.y,2.8,0,Math.PI*2);ctx.fillStyle=illegal?"#ff9a9f":"#d5ffe8";ctx.fill();
  }
