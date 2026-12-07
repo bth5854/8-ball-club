@@ -77,6 +77,7 @@ function simulateShot(r, shooter, angle, power){
  };
  function finish(){
   const cueScratch=pocketed.includes(cueId);
+  const opponent=r.players.find(id=>id!==shooter);
   if(r.mode==="fourball"){
    const foul=opponentCueHit||firstContact===null;
    const scored=!foul&&redHits.size===2;
@@ -88,7 +89,7 @@ function simulateShot(r, shooter, angle, power){
   }
   const objPocketed=pocketed.filter(id=>id>0);
   const eight=objPocketed.includes(8);
-  let myGroup=r.groups[shooter], opponent=r.players.find(id=>id!==shooter);
+  let myGroup=r.groups[shooter];
   const firstBall=r.balls.find(b=>b.id===firstContact);
   const remainingBefore=before.filter(b=>!b.pocketed&&b.id!==0&&b.id!==8&&
     (!myGroup||(myGroup==="solid"?b.id<8:b.id>8))).length;
