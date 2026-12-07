@@ -130,6 +130,7 @@ io.on("connection",socket=>{
   if(!r)return socket.emit("errorMessage","방 코드를 찾을 수 없어.");
   if(r.players.length>=2)return socket.emit("errorMessage","이미 두 명이 플레이 중이야.");
   r.players.push(socket.id);
+  if(r.mode==="fourball")r.cueByPlayer[socket.id]=3;
   r.names[socket.id]=String(name||"플레이어 2").slice(0,12);
 
 // 참가자도 Socket.IO 방에 입장
