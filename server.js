@@ -57,10 +57,10 @@ function simulateShot(r, shooter, angle, power){
    if(b.pocketed)continue;
    b.x+=b.vx;b.y+=b.vy;b.vx*=FRICTION;b.vy*=FRICTION;
    if(Math.hypot(b.vx,b.vy)<STOP){b.vx=0;b.vy=0}else moving=true;
-   if(r.mode!=="fourball"&&b.x<R+38){if(firstContact!==null)railAfterContact=true;b.x=R+38;b.vx=Math.abs(b.vx)*RAIL_RESTITUTION}
-   if(r.mode!=="fourball"&&b.x>W-R-38){if(firstContact!==null)railAfterContact=true;b.x=W-R-38;b.vx=-Math.abs(b.vx)*RAIL_RESTITUTION}
-   if(r.mode!=="fourball"&&b.y<R+38){if(firstContact!==null)railAfterContact=true;b.y=R+38;b.vy=Math.abs(b.vy)*RAIL_RESTITUTION}
-   if(r.mode!=="fourball"&&b.y>H-R-38){if(firstContact!==null)railAfterContact=true;b.y=H-R-38;b.vy=-Math.abs(b.vy)*RAIL_RESTITUTION}
+   if(b.x<R+38){if(firstContact!==null)railAfterContact=true;b.x=R+38;b.vx=Math.abs(b.vx)*RAIL_RESTITUTION}
+   if(b.x>W-R-38){if(firstContact!==null)railAfterContact=true;b.x=W-R-38;b.vx=-Math.abs(b.vx)*RAIL_RESTITUTION}
+   if(b.y<R+38){if(firstContact!==null)railAfterContact=true;b.y=R+38;b.vy=Math.abs(b.vy)*RAIL_RESTITUTION}
+   if(b.y>H-R-38){if(firstContact!==null)railAfterContact=true;b.y=H-R-38;b.vy=-Math.abs(b.vy)*RAIL_RESTITUTION}
    if(r.mode!=="fourball")for(const [px,py,radius] of POCKETS){if(Math.hypot(b.x-px,b.y-py)<radius){b.pocketed=true;b.vx=b.vy=0;pocketed.push(b.id);break}}
   }
   for(let i=0;i<r.balls.length;i++)for(let j=i+1;j<r.balls.length;j++){
@@ -122,7 +122,7 @@ function simulateShot(r, shooter, angle, power){
 io.on("connection",socket=>{
  socket.on("createRoom",name=>{
   const opts=typeof name==="object"&&name?name:{name,mode:"eight"};const mode=opts.mode==="fourball"?"fourball":"eight";
-  const c=code(),r={code:c,mode,scores:{},cueByPlayer:{[socket.id]:0},players:[socket.id],names:{[socket.id]:String(name||"플레이어 1").slice(0,12)},balls:mode==="fourball"?fourBallRack():rack(),turn:socket.id,status:"waiting",winner:null,groups:{},assigned:false,ballInHand:null,rematchVotes:[],shotInProgress:false,notice:"친구가 입장하면 게임이 시작돼."};
+  const c=code(),r={code:c,mode,scores:{},cueByPlayer:{[socket.id]:0},players:[socket.id],names:{[socket.id]:String(opts.name||"플레이어 1").slice(0,12)},balls:mode==="fourball"?fourBallRack():rack(),turn:socket.id,status:"waiting",winner:null,groups:{},assigned:false,ballInHand:null,rematchVotes:[],shotInProgress:false,notice:"친구가 입장하면 게임이 시작돼."};
   rooms.set(c,r);socket.join(c);send(r);
  });
  socket.on("joinRoom",({code:c,name})=>{
