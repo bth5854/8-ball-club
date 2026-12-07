@@ -23,7 +23,7 @@ app.use(express.static(publicDir));
 
 const rooms = new Map(), W = 900, H = 500;
 
-const R=12, FRICTION=.992, BALL_RESTITUTION=.97, RAIL_RESTITUTION=.90, STOP=.055, POCKETS=[[45,45,25],[450,40,22],[855,45,25],[45,455,25],[450,460,22],[855,455,25]];
+const R=12, FRICTION=.985, BALL_RESTITUTION=.94, RAIL_RESTITUTION=.88, STOP=.055, POCKETS=[[45,45,25],[450,40,22],[855,45,25],[45,455,25],[450,460,22],[855,455,25]];
 const code=()=>crypto.randomBytes(3).toString("hex").toUpperCase();
 function rack(){
  const b=[{id:0,x:245,y:250,vx:0,vy:0,r:R,type:"cue",pocketed:false}];
