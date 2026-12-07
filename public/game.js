@@ -1,6 +1,6 @@
 const socket=io({transports:["websocket","polling"],upgrade:true}),$=id=>document.getElementById(id),canvas=$("table"),ctx=canvas.getContext("2d",{alpha:false,desynchronized:true});
 const W=900,H=500,R=12,pockets=[[45,45],[450,40],[855,45],[45,455],[450,460],[855,455]],colors={cue:"#f7f7ef",eight:"#17191d",solid:"#e9b949",stripe:"#4b91d2"};
-let state=null,code=null,balls=[],drag=false,start=null,current=null,placementPoint=null,shotLocked=false,raf=0,predicted=null,localMax=false;
+let state=null,code=null,balls=[],previousBalls=[],snapshotAt=0,drag=false,start=null,current=null,placementPoint=null,shotLocked=false,raf=0,predicted=null,localMax=false;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const isLocal=["localhost","127.0.0.1","::1"].includes(location.hostname);
 if(isLocal){$("localTools").classList.remove("hidden");$("maxPower").addEventListener("change",e=>localMax=e.target.checked)}
@@ -17,7 +17,7 @@ socket.on("connect",()=>{
 socket.on("disconnect",()=>{$("connection").textContent="연결 끊김";$("connection").classList.remove("online");shotLocked=false});
 socket.on("errorMessage",t=>{shotLocked=false;toast(t)});
 socket.on("state",s=>{
- state=s;code=s.code;balls=s.balls.map(b=>({...b}));shotLocked=!!s.shotInProgress;
+ state=s;code=s.code;previousBalls=balls.length?balls.map(b=>({...b})):s.balls.map(b=>({...b}));balls=s.balls.map(b=>({...b}));snapshotAt=performance.now();shotLocked=!!s.shotInProgress;
  $("lobby").classList.add("hidden");$("game").classList.remove("hidden");$("codeLabel").textContent=code;
  const me=s.players.find(p=>p.id===socket.id),op=s.players.find(p=>p.id!==socket.id),mine=s.turn===socket.id;
  $("meName").textContent=me?.name||"나";$("opName").textContent=op?.name||"입장 대기";
@@ -67,7 +67,16 @@ function drawAim(){
  const a=Math.atan2(dy,dx),ux=Math.cos(a),uy=Math.sin(a),pull=clamp(dist*.22,0,38);
  const own=state.groups?.[socket.id],hit=predicted?.firstHit==null?null:balls.find(b=>b.id===predicted.firstHit);
  const illegal=!!(own&&hit&&((own==="solid"&&hit.type==="stripe")||(own==="stripe"&&hit.type==="solid")));
- ctx.save();ctx.beginPath();ctx.moveTo(cue.x+ux*(R+2),cue.y+uy*(R+2));ctx.lineTo(cue.x+ux*(R+34),cue.y+uy*(R+34));ctx.strokeStyle=illegal?"#ff5b62":"#f7fff8";ctx.lineWidth=2.6;ctx.lineCap="round";ctx.shadowColor=illegal?"#ff3949":"#dffff0";ctx.shadowBlur=7;ctx.stroke();ctx.shadowBlur=0;
+ ctx.save();
+ if(hit){
+  // 900px table width is approximately 254cm: 11px is about 3cm.
+  // Show the object-ball path, starting 3cm beyond the target ball.
+  const lead=R+11,pathLength=112,sx=hit.x+ux*lead,sy=hit.y+uy*lead;
+  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+ux*pathLength,sy+uy*pathLength);
+  ctx.strokeStyle=illegal?"#ff5b62":"#8df0bd";ctx.lineWidth=2.6;ctx.lineCap="round";
+  ctx.setLineDash([7,5]);ctx.shadowColor=illegal?"#ff3949":"#72f0a5";ctx.shadowBlur=7;ctx.stroke();
+  ctx.setLineDash([]);ctx.shadowBlur=0;ctx.beginPath();ctx.arc(sx,sy,3,0,Math.PI*2);ctx.fillStyle=illegal?"#ff7278":"#baffd5";ctx.fill();
+ }
  const back=R+pull+5,len=116,x1=cue.x-ux*back,y1=cue.y-uy*back,x2=x1-ux*len,y2=y1-uy*len;
  const grad=ctx.createLinearGradient(x2,y2,x1,y1);grad.addColorStop(0,"#b88a55");grad.addColorStop(.22,"#e5c18b");grad.addColorStop(.78,"#f0d6a5");grad.addColorStop(1,"#8b6039");
  ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x1,y1);ctx.strokeStyle=grad;ctx.lineWidth=5;ctx.lineCap="round";ctx.stroke();
@@ -78,7 +87,15 @@ function drawAim(){
 function placementInvalid(p){return p.x<65||p.x>835||p.y<65||p.y>435||balls.some(b=>b.id!==0&&!b.pocketed&&Math.hypot(p.x-b.x,p.y-b.y)<R*2+2)}
 function drawPlacement(){if(!state||state.ballInHand!==socket.id)return;ctx.save();ctx.strokeStyle="#a8f4d7aa";ctx.lineWidth=2;ctx.setLineDash([6,6]);rr(ctx,65,65,770,370,10);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#d9fff0";ctx.font="bold 13px sans-serif";ctx.textAlign="center";ctx.fillText("빈 곳을 클릭해 흰 공 배치",450,82);if(placementPoint){const p=placementPoint,invalid=placementInvalid(p);ctx.globalAlpha=.55;ctx.beginPath();ctx.arc(p.x,p.y,R,0,Math.PI*2);ctx.fillStyle=invalid?"#ff7272":"#f4fff8";ctx.fill();ctx.globalAlpha=1;ctx.setLineDash([3,3]);ctx.strokeStyle=invalid?"#ff9b9b":"#a8f4d7";ctx.lineWidth=2;ctx.stroke()}ctx.restore()}
 function drawResult(){if(!state||state.status!=="finished")return;ctx.save();ctx.fillStyle="#06120dcc";ctx.fillRect(0,0,W,H);const win=state.winner===socket.id;rr(ctx,270,178,360,144,22);ctx.fillStyle="#10251f";ctx.fill();ctx.strokeStyle=win?"#76e5b5":"#e17b83";ctx.lineWidth=2;ctx.stroke();ctx.textAlign="center";ctx.fillStyle=win?"#8cf0c3":"#ff9ba2";ctx.font="900 52px sans-serif";ctx.fillText(win?"WIN":"LOSE",450,245);ctx.fillStyle="#e6f2ed";ctx.font="600 14px sans-serif";ctx.fillText(win?"멋진 승리야!":"다음 판에서 다시 도전해 봐.",450,282);ctx.restore()}
-function draw(){raf=0;ctx.drawImage(tableLayer,0,0);if(drag)drawAim();drawPlacement();balls.forEach(drawBall);drawResult()}
+function draw(){
+ raf=0;ctx.drawImage(tableLayer,0,0);
+ if(drag)drawAim();drawPlacement();
+ const alpha=state?.shotInProgress?clamp((performance.now()-snapshotAt)/48,0,1):1;
+ const displayBalls=balls.map((b,i)=>{const p=previousBalls[i]&&previousBalls[i].id===b.id?previousBalls[i]:b;return {...b,x:p.x+(b.x-p.x)*alpha,y:p.y+(b.y-p.y)*alpha}});
+ displayBalls.forEach(drawBall);drawResult();
+ // Keep rendering between server snapshots so movement stays smooth at the display refresh rate.
+ if(state?.shotInProgress)raf=requestAnimationFrame(draw);
+}
 function scheduleDraw(){if(!raf)raf=requestAnimationFrame(draw)}
 function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 canvas.addEventListener("pointerdown",e=>{if(!state||state.status!=="playing"||state.turn!==socket.id||shotLocked)return;const p=point(e);if(state.ballInHand===socket.id){placementPoint=p;if(placementInvalid(p)){toast("테이블 안의 다른 공과 겹치지 않는 곳을 골라줘.");scheduleDraw();return}placementPoint=null;socket.emit("placeCue",p);scheduleDraw();return}const cue=balls.find(b=>b.id===0);if(!cue||cue.pocketed||Math.hypot(p.x-cue.x,p.y-cue.y)>25)return;drag=true;start=p;current=p;predicted=null;canvas.setPointerCapture(e.pointerId);scheduleDraw()});
