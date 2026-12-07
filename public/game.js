@@ -161,7 +161,7 @@ function placementInvalid(p){return p.x<65||p.x>835||p.y<65||p.y>435||balls.some
 function drawPlacement(){if(!state||state.ballInHand!==socket.id)return;ctx.save();ctx.strokeStyle="#a8f4d7aa";ctx.lineWidth=2;ctx.setLineDash([6,6]);rr(ctx,65,65,770,370,10);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#d9fff0";ctx.font="bold 13px sans-serif";ctx.textAlign="center";ctx.fillText("빈 곳을 클릭해 흰 공 배치",450,82);if(placementPoint){const p=placementPoint,invalid=placementInvalid(p);ctx.globalAlpha=.55;ctx.beginPath();ctx.arc(p.x,p.y,R,0,Math.PI*2);ctx.fillStyle=invalid?"#ff7272":"#f4fff8";ctx.fill();ctx.globalAlpha=1;ctx.setLineDash([3,3]);ctx.strokeStyle=invalid?"#ff9b9b":"#a8f4d7";ctx.lineWidth=2;ctx.stroke()}ctx.restore()}
 function drawTimerAndScore(){
  if(!state||state.status!=="playing")return;
- const remaining=state.turnDeadline?Math.max(0,Math.ceil((state.turnDeadline-Date.now())/1000)):15;
+ const remaining=state.turnDeadline?Math.max(0,Math.ceil((state.turnDeadline-Date.now())/1000)):30;
  ctx.save();ctx.textAlign="center";ctx.font="800 17px sans-serif";ctx.fillStyle=remaining<=5?"#ffaaa5":"#f2f7e9";ctx.shadowColor="#06120dcc";ctx.shadowBlur=5;ctx.fillText("남은 시간 "+remaining+"초",450,67);ctx.restore();
  const flash=state.scoreFlash;
  if(flash&&Date.now()-flash.at<1900){
