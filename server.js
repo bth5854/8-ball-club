@@ -62,6 +62,7 @@ function startTurnTimer(r){
 }
 function simulateShot(r, shooter, angle, power){
  stopTurnTimer(r);
+ const shotToken=(r.shotToken||0)+1;r.shotToken=shotToken;
  r.shotInProgress=true;
  const cueId=r.mode==="fourball"?(r.cueByPlayer[shooter]??0):0;
  let cue=r.balls.find(b=>b.id===cueId); cue.vx=Math.cos(angle)*power;cue.vy=Math.sin(angle)*power;
@@ -69,6 +70,8 @@ function simulateShot(r, shooter, angle, power){
  let firstContact=null,railAfterContact=false;const redHits=new Set();let opponentCueHit=false;
  let steps=0;
  const tick=()=>{
+  // 이전 게임/샷의 예약된 물리 루프가 새 상태를 덮어쓰지 않도록 차단한다.
+  if(rooms.get(r.code)!==r||r.shotToken!==shotToken)return;
   let moving=false;
   for(const b of r.balls){
    if(b.pocketed)continue;
@@ -95,6 +98,7 @@ function simulateShot(r, shooter, angle, power){
   finish();
  };
  function finish(){
+  if(rooms.get(r.code)!==r||r.shotToken!==shotToken)return;
   const cueScratch=pocketed.includes(cueId);
   const opponent=r.players.find(id=>id!==shooter);
   if(r.mode==="fourball"){
@@ -146,7 +150,8 @@ io.on("connection",socket=>{
  socket.on("createRoom",name=>{
   if(roomFor(socket))return socket.emit("errorMessage","이미 방에 참가 중이야. 먼저 로비로 나가줘.");
   const opts=typeof name==="object"&&name?name:{name,mode:"eight"};const mode=opts.mode==="fourball"?"fourball":"eight";
-  const c=code(),r={code:c,mode,scores:{},cueByPlayer:{[socket.id]:0},players:[socket.id],names:{[socket.id]:String(opts.name||"플레이어 1").slice(0,12)},balls:mode==="fourball"?fourBallRack():rack(),turn:socket.id,status:"waiting",winner:null,groups:{},assigned:false,ballInHand:null,rematchVotes:[],shotInProgress:false,notice:"친구가 입장하면 게임이 시작돼."};
+  let c;do{c=code()}while(rooms.has(c));
+  const r={code:c,mode,scores:{},cueByPlayer:{[socket.id]:0},players:[socket.id],names:{[socket.id]:String(opts.name||"플레이어 1").slice(0,12)},balls:mode==="fourball"?fourBallRack():rack(),turn:socket.id,status:"waiting",winner:null,groups:{},assigned:false,ballInHand:null,rematchVotes:[],shotInProgress:false,notice:"친구가 입장하면 게임이 시작돼."};
   rooms.set(c,r);socket.join(c);send(r);
  });
  socket.on("joinRoom",payload=>{
@@ -168,7 +173,7 @@ io.on("connection",socket=>{
   send(r);});
  socket.on("leaveRoom",()=>{
   const r=roomFor(socket);if(!r)return;
-  stopTurnTimer(r);rooms.delete(r.code);
+  stopTurnTimer(r);r.shotToken=(r.shotToken||0)+1;r.shotInProgress=false;rooms.delete(r.code);
   io.to(r.code).except(socket.id).emit("roomClosed");
   for(const id of r.players){const member=io.sockets.sockets.get(id);if(member)member.leave(r.code)}
  });
@@ -205,7 +210,7 @@ io.on("connection",socket=>{
   const r=roomFor(socket);if(!r)return;
   r.players=r.players.filter(id=>id!==socket.id);
   if(!r.players.length){stopTurnTimer(r);rooms.delete(r.code)}
-  else{stopTurnTimer(r);r.status="waiting";r.turn=r.players[0];r.balls=r.mode==="fourball"?fourBallRack():rack();r.scores={};r.groups={};r.assigned=false;r.ballInHand=null;r.shotInProgress=false;r.winner=null;r.rematchVotes=[];r.cueByPlayer={[r.players[0]]:0};delete r.names[socket.id];r.notice="상대가 나갔어. 새 플레이어를 기다리는 중이야.";send(r)}
+  else{stopTurnTimer(r);r.shotToken=(r.shotToken||0)+1;r.shotInProgress=false;r.status="waiting";r.turn=r.players[0];r.balls=r.mode==="fourball"?fourBallRack():rack();r.scores={};r.groups={};r.assigned=false;r.ballInHand=null;r.shotInProgress=false;r.winner=null;r.rematchVotes=[];r.cueByPlayer={[r.players[0]]:0};delete r.names[socket.id];r.notice="상대가 나갔어. 새 플레이어를 기다리는 중이야.";send(r)}
  });
 });
 const PORT=process.env.PORT||3000;server.listen(PORT, "0.0.0.0", () => {
