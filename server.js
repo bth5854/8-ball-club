@@ -81,8 +81,9 @@ function simulateShot(r, shooter, angle, power){
    const foul=opponentCueHit||firstContact===null;
    const scored=!foul&&redHits.size===2;
    if(scored)r.scores[shooter]=(r.scores[shooter]||0)+1;
+   if((r.scores[shooter]||0)>=10){r.status="finished";r.winner=shooter;}
    r.turn=scored?shooter:opponent;
-   r.notice=foul?(opponentCueHit?"파울! 상대 수구를 먼저 맞혔어.":"파울! 빨간 공을 맞히지 못했어."):(scored?"득점! 빨간 공 두 개를 모두 맞혔어. 계속 공격해!":"득점 실패. 상대 차례야.");
+   r.notice=(r.status==="finished"?"10점 달성! 4구 경기에서 승리했어!":foul?(opponentCueHit?"파울! 상대 수구를 먼저 맞혔어.":"파울! 빨간 공을 맞히지 못했어."):(scored?"득점! 빨간 공 두 개를 모두 맞혔어. 계속 공격해!":"득점 실패. 상대 차례야."));
    r.balls.forEach(b=>{b.vx=0;b.vy=0});r.shotInProgress=false;send(r);return;
   }
   const objPocketed=pocketed.filter(id=>id>0);
