@@ -65,7 +65,9 @@ function drawBall(b){
  ctx.beginPath();ctx.ellipse(b.x+1.5,b.y+3.2,R*.98,R*.82,0,0,Math.PI*2);ctx.fillStyle="#00110dcc";ctx.fill();
  const base=colors[b.type]||"#eee";
  const ballGrad=ctx.createRadialGradient(b.x-4.5,b.y-5.5,1,b.x+1,b.y+1,R+1);
- if(b.type==="cue"||b.type==="yellowCue"||b.type==="stripe"){
+ if(b.type==="yellowCue"){
+  ballGrad.addColorStop(0,"#fff3ad");ballGrad.addColorStop(.58,"#f0c83e");ballGrad.addColorStop(.88,"#c99a1e");ballGrad.addColorStop(1,"#725018");
+ }else if(b.type==="cue"||b.type==="stripe"){
   ballGrad.addColorStop(0,"#ffffff");ballGrad.addColorStop(.58,"#f4f2e9");ballGrad.addColorStop(.88,"#d8d8d0");ballGrad.addColorStop(1,"#858d89");
  }else{
   ballGrad.addColorStop(0,b.type==="eight"?"#62676d":"#fff0bb");
