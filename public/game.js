@@ -152,6 +152,7 @@ function draw(){
  if(drag)drawAim();drawPlacement();
  const alpha=state?.shotInProgress?clamp((performance.now()-snapshotAt)/24,0,1):1;
  const displayBalls=balls.map((b,i)=>{const p=previousBalls[i]&&previousBalls[i].id===b.id?previousBalls[i]:b;return {...b,x:p.x+(b.x-p.x)*alpha,y:p.y+(b.y-p.y)*alpha}});
+ for(const b of displayBalls){const prev=lastDrawPositions[b.id];if(prev){const dx=b.x-prev.x,dy=b.y-prev.y,dist=Math.hypot(dx,dy);if(dist>.01)rollAngles[b.id]=(rollAngles[b.id]||0)+dist/R*(dy<0?-1:1)}lastDrawPositions[b.id]={x:b.x,y:b.y};}
  displayBalls.forEach(drawBall);drawResult();
  // Keep rendering between server snapshots so movement stays smooth at the display refresh rate.
  if(state?.shotInProgress)raf=requestAnimationFrame(draw);
