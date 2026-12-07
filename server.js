@@ -25,6 +25,14 @@ const rooms = new Map(), W = 900, H = 500;
 
 const R=12, FRICTION=.985, BALL_RESTITUTION=.94, RAIL_RESTITUTION=.88, STOP=.055, POCKETS=[[45,45,25],[450,40,22],[855,45,25],[45,455,25],[450,460,22],[855,455,25]];
 const code=()=>crypto.randomBytes(3).toString("hex").toUpperCase();
+function fourBallRack(){
+ return [
+  {id:0,x:245,y:250,vx:0,vy:0,r:R,type:"cue",pocketed:false},
+  {id:1,x:610,y:220,vx:0,vy:0,r:R,type:"red",pocketed:false},
+  {id:2,x:610,y:280,vx:0,vy:0,r:R,type:"red",pocketed:false},
+  {id:3,x:245,y:310,vx:0,vy:0,r:R,type:"yellowCue",pocketed:false}
+ ];
+}
 function rack(){
  const b=[{id:0,x:245,y:250,vx:0,vy:0,r:R,type:"cue",pocketed:false}];
  const rows=[[0,0],[1,-.5],[1,.5],[2,-1],[2,0],[2,1],[3,-1.5],[3,-.5],[3,.5],[3,1.5],[4,-2],[4,-1],[4,0],[4,1],[4,2]];
@@ -33,14 +41,15 @@ function rack(){
  return b;
 }
 function stopped(b){return b.every(x=>x.pocketed||(Math.abs(x.vx)<STOP&&Math.abs(x.vy)<STOP))}
-function snapshot(r){return {shotInProgress:!!r.shotInProgress,code:r.code,players:r.players.map(id=>({id,name:r.names[id]})),balls:r.balls,turn:r.turn,status:r.status,winner:r.winner,groups:r.groups,ballInHand:r.ballInHand,rematchVotes:r.rematchVotes||[],notice:r.notice};}
+function snapshot(r){return {mode:r.mode||"eight",scores:r.scores||{},cueByPlayer:r.cueByPlayer||{},shotInProgress:!!r.shotInProgress,code:r.code,players:r.players.map(id=>({id,name:r.names[id]})),balls:r.balls,turn:r.turn,status:r.status,winner:r.winner,groups:r.groups,ballInHand:r.ballInHand,rematchVotes:r.rematchVotes||[],notice:r.notice};}
 function send(r){io.to(r.code).emit("state",snapshot(r))}
 function roomFor(socket){for(const r of rooms.values())if(r.players.includes(socket.id))return r;return null}
 function simulateShot(r, shooter, angle, power){
  r.shotInProgress=true;
- let cue=r.balls.find(b=>b.id===0); cue.vx=Math.cos(angle)*power;cue.vy=Math.sin(angle)*power;
+ const cueId=r.mode==="fourball"?(r.cueByPlayer[shooter]??0):0;
+ let cue=r.balls.find(b=>b.id===cueId); cue.vx=Math.cos(angle)*power;cue.vy=Math.sin(angle)*power;
  const before=r.balls.map(b=>({...b})), pocketed=[];
- let firstContact=null,railAfterContact=false;
+ let firstContact=null,railAfterContact=false;const redHits=new Set();let opponentCueHit=false;
  let steps=0;
  const tick=()=>{
   let moving=false;
@@ -48,17 +57,18 @@ function simulateShot(r, shooter, angle, power){
    if(b.pocketed)continue;
    b.x+=b.vx;b.y+=b.vy;b.vx*=FRICTION;b.vy*=FRICTION;
    if(Math.hypot(b.vx,b.vy)<STOP){b.vx=0;b.vy=0}else moving=true;
-   if(b.x<R+38){if(firstContact!==null)railAfterContact=true;b.x=R+38;b.vx=Math.abs(b.vx)*RAIL_RESTITUTION}
-   if(b.x>W-R-38){if(firstContact!==null)railAfterContact=true;b.x=W-R-38;b.vx=-Math.abs(b.vx)*RAIL_RESTITUTION}
-   if(b.y<R+38){if(firstContact!==null)railAfterContact=true;b.y=R+38;b.vy=Math.abs(b.vy)*RAIL_RESTITUTION}
-   if(b.y>H-R-38){if(firstContact!==null)railAfterContact=true;b.y=H-R-38;b.vy=-Math.abs(b.vy)*RAIL_RESTITUTION}
-   for(const [px,py,radius] of POCKETS){if(Math.hypot(b.x-px,b.y-py)<radius){b.pocketed=true;b.vx=b.vy=0;pocketed.push(b.id);break}}
+   if(r.mode!=="fourball"&&b.x<R+38){if(firstContact!==null)railAfterContact=true;b.x=R+38;b.vx=Math.abs(b.vx)*RAIL_RESTITUTION}
+   if(r.mode!=="fourball"&&b.x>W-R-38){if(firstContact!==null)railAfterContact=true;b.x=W-R-38;b.vx=-Math.abs(b.vx)*RAIL_RESTITUTION}
+   if(r.mode!=="fourball"&&b.y<R+38){if(firstContact!==null)railAfterContact=true;b.y=R+38;b.vy=Math.abs(b.vy)*RAIL_RESTITUTION}
+   if(r.mode!=="fourball"&&b.y>H-R-38){if(firstContact!==null)railAfterContact=true;b.y=H-R-38;b.vy=-Math.abs(b.vy)*RAIL_RESTITUTION}
+   if(r.mode!=="fourball")for(const [px,py,radius] of POCKETS){if(Math.hypot(b.x-px,b.y-py)<radius){b.pocketed=true;b.vx=b.vy=0;pocketed.push(b.id);break}}
   }
   for(let i=0;i<r.balls.length;i++)for(let j=i+1;j<r.balls.length;j++){
    const a=r.balls[i],b=r.balls[j];if(a.pocketed||b.pocketed)continue;
    let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
    if(d>0&&d<2*R){
-    if(firstContact===null){if(a.id===0&&b.id!==0)firstContact=b.id;else if(b.id===0&&a.id!==0)firstContact=a.id;}
+    if(firstContact===null){if(a.id===cueId&&b.id!==cueId)firstContact=b.id;else if(b.id===cueId&&a.id!==cueId)firstContact=a.id;}
+    if(r.mode==="fourball"){if(a.id===cueId&&b.id===3-cueId){opponentCueHit=true}else if(b.id===cueId&&a.id===3-cueId){opponentCueHit=true}else if(a.id===cueId&&[1,2].includes(b.id)){redHits.add(b.id)}else if(b.id===cueId&&[1,2].includes(a.id)){redHits.add(a.id)}}
     const nx=dx/d,ny=dy/d,overlap=2*R-d,correction=(overlap/2)+.01;a.x-=nx*correction;a.y-=ny*correction;b.x+=nx*correction;b.y+=ny*correction;const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel>0){const impulse=rel*(1+BALL_RESTITUTION)/2;a.vx-=impulse*nx;a.vy-=impulse*ny;b.vx+=impulse*nx;b.vy+=impulse*ny}}
   }
   steps++;
@@ -66,7 +76,15 @@ function simulateShot(r, shooter, angle, power){
   finish();
  };
  function finish(){
-  const cueScratch=pocketed.includes(0);
+  const cueScratch=pocketed.includes(cueId);
+  if(r.mode==="fourball"){
+   const foul=opponentCueHit||firstContact===null;
+   const scored=!foul&&redHits.size===2;
+   if(scored)r.scores[shooter]=(r.scores[shooter]||0)+1;
+   r.turn=scored?shooter:opponent;
+   r.notice=foul?(opponentCueHit?"파울! 상대 수구를 먼저 맞혔어.":"파울! 빨간 공을 맞히지 못했어."):(scored?"득점! 빨간 공 두 개를 모두 맞혔어. 계속 공격해!":"득점 실패. 상대 차례야.");
+   r.balls.forEach(b=>{b.vx=0;b.vy=0});r.shotInProgress=false;send(r);return;
+  }
   const objPocketed=pocketed.filter(id=>id>0);
   const eight=objPocketed.includes(8);
   let myGroup=r.groups[shooter], opponent=r.players.find(id=>id!==shooter);
@@ -103,7 +121,8 @@ function simulateShot(r, shooter, angle, power){
 }
 io.on("connection",socket=>{
  socket.on("createRoom",name=>{
-  const c=code(),r={code:c,players:[socket.id],names:{[socket.id]:String(name||"플레이어 1").slice(0,12)},balls:rack(),turn:socket.id,status:"waiting",winner:null,groups:{},assigned:false,ballInHand:null,rematchVotes:[],shotInProgress:false,notice:"친구가 입장하면 게임이 시작돼."};
+  const opts=typeof name==="object"&&name?name:{name,mode:"eight"};const mode=opts.mode==="fourball"?"fourball":"eight";
+  const c=code(),r={code:c,mode,scores:{},cueByPlayer:{[socket.id]:0},players:[socket.id],names:{[socket.id]:String(name||"플레이어 1").slice(0,12)},balls:mode==="fourball"?fourBallRack():rack(),turn:socket.id,status:"waiting",winner:null,groups:{},assigned:false,ballInHand:null,rematchVotes:[],shotInProgress:false,notice:"친구가 입장하면 게임이 시작돼."};
   rooms.set(c,r);socket.join(c);send(r);
  });
  socket.on("joinRoom",({code:c,name})=>{
@@ -117,7 +136,7 @@ io.on("connection",socket=>{
   socket.join(r.code);
 
   r.status="playing";
-  r.notice="게임 시작! 흰 공을 당겨서 쳐 봐.";
+  r.notice=r.mode==="fourball"?"게임 시작! 내 수구로 빨간 공 두 개를 맞혀 득점해 봐.":"게임 시작! 흰 공을 당겨서 쳐 봐.";
   send(r);});
  socket.on("requestRematch",()=>{
   const r=roomFor(socket);
@@ -126,7 +145,7 @@ io.on("connection",socket=>{
   if(r.rematchVotes.includes(socket.id))return;
   r.rematchVotes.push(socket.id);
   if(r.rematchVotes.length===2){
-   r.balls=rack();r.turn=r.players[0];r.status="playing";r.winner=null;
+   r.balls=r.mode==="fourball"?fourBallRack():rack();r.turn=r.players[0];r.status="playing";r.winner=null;r.scores={};
    r.groups={};r.assigned=false;r.ballInHand=null;r.shotInProgress=false;
    r.rematchVotes=[];r.notice="두 플레이어가 재대결에 동의했어. 새 게임 시작!";
   }else{
@@ -143,7 +162,7 @@ io.on("connection",socket=>{
   const r=roomFor(socket);if(!r||r.ballInHand!==socket.id||r.turn!==socket.id)return;
   x=Number(x);y=Number(y);if(!Number.isFinite(x)||!Number.isFinite(y))return;
   x=Math.max(65,Math.min(835,x));y=Math.max(65,Math.min(435,y));
-  const cue=r.balls[0];
+  if(r.mode==="fourball")return;const cue=r.balls.find(b=>b.id===0);
   const overlap=r.balls.some(b=>b.id!==0&&!b.pocketed&&Math.hypot(b.x-x,b.y-y)<21);
   if(overlap)return socket.emit("errorMessage","다른 공과 겹치지 않는 곳에 놓아줘.");
   cue.x=x;cue.y=y;cue.pocketed=false;r.ballInHand=null;r.notice="흰 공을 배치했어. 이제 쳐 봐!";send(r);
