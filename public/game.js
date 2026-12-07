@@ -16,6 +16,7 @@ socket.on("connect",()=>{
 });
 socket.on("disconnect",()=>{$("connection").textContent="연결 끊김";$("connection").classList.remove("online");shotLocked=false});
 socket.on("errorMessage",t=>{shotLocked=false;toast(t)});
+socket.on("roomClosed",()=>{$("game").classList.add("hidden");$("lobby").classList.remove("hidden");state=null;code=null;drag=false;shotLocked=false;predicted=null;toast("방이 종료됐어.");scheduleDraw()});
 socket.on("state",s=>{
  state=s;code=s.code;previousBalls=balls.length?balls.map(b=>({...b})):s.balls.map(b=>({...b}));balls=s.balls.map(b=>({...b}));snapshotAt=performance.now();shotLocked=!!s.shotInProgress;
  $("lobby").classList.add("hidden");$("game").classList.remove("hidden");$("codeLabel").textContent=code;
@@ -40,7 +41,7 @@ $("join").onclick=()=>{const c=$("roomCode").value.trim().toUpperCase();if(c.len
 $("roomCode").addEventListener("input",e=>e.target.value=e.target.value.replace(/[^a-z0-9]/gi,"").toUpperCase().slice(0,6));
 $("copy").onclick=async()=>{if(!code)return;const invite=new URL(location.href);invite.searchParams.set("room",code);try{await navigator.clipboard.writeText(invite.toString());toast("친구 초대 링크 복사 완료")}catch{toast("초대 코드: "+code)}};
 $("rematch").onclick=()=>{if(state?.status==="finished"&&!state.rematchVotes?.includes(socket.id))socket.emit("requestRematch")};
-$("reset").onclick=()=>{$("game").classList.add("hidden");$("lobby").classList.remove("hidden");state=null;code=null;drag=false;predicted=null;scheduleDraw()};
+$("reset").onclick=()=>{socket.emit("leaveRoom");$("game").classList.add("hidden");$("lobby").classList.remove("hidden");state=null;code=null;drag=false;predicted=null;scheduleDraw()};
 function toast(t){$("toast").textContent=t;$("toast").classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("toast").classList.remove("show"),2300)}
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
 // Draw the felt and rails once; subsequent frames only blit this cached layer.
@@ -115,7 +116,7 @@ function predict(angle,power){
  const nx=best.x-cx,ny=best.y-cy,nd=Math.hypot(nx,ny)||1,nux=nx/nd,nuy=ny/nd;
  const normalSpeed=dx*nux+dy*nuy;
  // 서버와 같은 공 반발계수(.94), 같은 질량의 충돌 근사.
- const impulse=Math.max(0,normalSpeed)*(1+.94)/2;
+ const impulse=Math.max(0,normalSpeed)*(1+.96)/2;
  let outX=dx-impulse*nux,outY=dy-impulse*nuy,outLen=Math.hypot(outX,outY);
  if(outLen>.035){outX/=outLen;outY/=outLen}else{outX=outY=0}
  return {firstHit:best.id,cuePath:{x:cx,y:cy,dx:outX,dy:outY},objectPath:{x:best.x+nux*(R*2),y:best.y+nuy*(R*2),dx:nux,dy:nuy}};
