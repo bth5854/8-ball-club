@@ -33,7 +33,7 @@ socket.on("state",s=>{
  rematch.textContent=votes.includes(socket.id)?"재대결 요청 완료 · 상대 대기":votes.some(id=>id!==socket.id)?"상대가 요청함 · 재대결 수락":"재대결 요청";
  rematch.disabled=votes.includes(socket.id);
  $("help").textContent=s.mode==="fourball"?(mine?"내 수구를 뒤로 당겨 빨간 공 두 개를 맞혀 봐.":"상대의 4구 샷을 기다리는 중이야."):placing?"빈 위치를 한 번 클릭해 흰 공을 놓아줘.":s.status==="waiting"?"초대 코드를 친구에게 보내줘.":mine?"흰 공을 뒤로 당겼다가 놓으면 쳐져.":"상대가 샷을 준비하고 있어.";
- predicted=null;drag=false;placementPoint=null;scheduleDraw();
+ predicted=null;drag=false;placementPoint=null;buildTable(s.mode);scheduleDraw();
 });
 $("create").onclick=()=>socket.emit("createRoom",{name:$("nickname").value.trim()||"플레이어",mode:$("gameMode").value});
 $("join").onclick=()=>{const c=$("roomCode").value.trim().toUpperCase();if(c.length!==6){toast("초대 코드 6자리를 입력해줘.");return}socket.emit("joinRoom",{code:c,name:$("nickname").value.trim()||"플레이어"})};
@@ -45,12 +45,12 @@ function toast(t){$("toast").textContent=t;$("toast").classList.add("show");clea
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
 // Draw the felt and rails once; subsequent frames only blit this cached layer.
 const tableLayer=document.createElement("canvas");tableLayer.width=W;tableLayer.height=H;const tctx=tableLayer.getContext("2d");
-function buildTable(){
+function buildTable(mode=state?.mode||"eight"){
  const c=tctx;c.clearRect(0,0,W,H);const wood=c.createLinearGradient(0,0,W,H);wood.addColorStop(0,"#bd8a55");wood.addColorStop(.3,"#63412b");wood.addColorStop(.65,"#9a6840");wood.addColorStop(1,"#3d291f");c.fillStyle=wood;rr(c,8,8,884,484,25);c.fill();c.strokeStyle="#e1b783";c.lineWidth=2;rr(c,12,12,876,476,21);c.stroke();c.fillStyle="#183c2e";rr(c,25,25,850,450,17);c.fill();const cloth=c.createLinearGradient(0,30,0,470);cloth.addColorStop(0,"#16795a");cloth.addColorStop(.5,"#0d694c");cloth.addColorStop(1,"#084b39");c.fillStyle=cloth;rr(c,39,39,822,422,12);c.fill();
  c.save();c.globalAlpha=.055;c.strokeStyle="#d4f0d9";for(let x=55;x<855;x+=24){c.beginPath();c.moveTo(x,48);c.lineTo(x,452);c.stroke()}c.restore();c.save();c.globalAlpha=.2;c.strokeStyle="#e3f4e9";c.setLineDash([5,7]);c.beginPath();c.moveTo(245,48);c.lineTo(245,452);c.stroke();c.restore();
  for(let i=0;i<9;i++){const x=105+i*86.25;for(const y of [29,471]){c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillStyle="#e7c89c";c.fillRect(-3,-3,6,6);c.restore()}}
  for(let i=0;i<5;i++){const y=105+i*72.5;for(const x of [29,871]){c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillStyle="#e7c89c";c.fillRect(-3,-3,6,6);c.restore()}}
- pockets.forEach(([x,y])=>{const g=c.createRadialGradient(x-4,y-5,2,x,y,23);g.addColorStop(0,"#020706");g.addColorStop(.7,"#070e0c");g.addColorStop(1,"#263a30");c.beginPath();c.arc(x,y,22,0,Math.PI*2);c.fillStyle=g;c.fill();c.strokeStyle="#b18a5d";c.lineWidth=2;c.stroke()});
+ if(mode!=="fourball")pockets.forEach(([x,y])=>{const g=c.createRadialGradient(x-4,y-5,2,x,y,23);g.addColorStop(0,"#020706");g.addColorStop(.7,"#070e0c");g.addColorStop(1,"#263a30");c.beginPath();c.arc(x,y,22,0,Math.PI*2);c.fillStyle=g;c.fill();c.strokeStyle="#b18a5d";c.lineWidth=2;c.stroke()});
 }buildTable();
 function drawBall(b){
  if(b.pocketed)return;
@@ -80,6 +80,13 @@ function drawBall(b){
   ctx.translate(b.x,b.y);ctx.rotate(spinAngle);
   const stripeColor= b.id===9?"#f2c94c":b.id===10?"#397bc2":b.id===11?"#bd3c42":b.id===12?"#7651a4":b.id===13?"#e88c32":b.id===14?"#319b68":"#a53c83";
   ctx.fillStyle=stripeColor;ctx.fillRect(-R-2,-R*.43,R*2+4,R*.86);
+  ctx.restore();
+ }
+ // A curved, rotating seam makes even plain carom balls visibly roll.
+ if(b.type!=="eight"&&b.type!=="stripe"){
+  ctx.save();ctx.beginPath();ctx.arc(b.x,b.y,R-.5,0,Math.PI*2);ctx.clip();ctx.translate(b.x,b.y);ctx.rotate(spinAngle);
+  ctx.beginPath();ctx.ellipse(0,0,R*.42,R*1.12,0,0,Math.PI*2);ctx.strokeStyle=b.type==="red"?"#6e101b99":b.type==="yellowCue"?"#8c641e88":"#a6a69c88";ctx.lineWidth=1.15;ctx.stroke();
+  ctx.beginPath();ctx.ellipse(0,0,R*.78,R*.33,0,0,Math.PI*2);ctx.strokeStyle="#ffffff55";ctx.lineWidth=.8;ctx.stroke();
   ctx.restore();
  }
  // Thin reflective rim gives the ball a rounded, lacquered finish.
@@ -113,6 +120,9 @@ function drawAim(){
  const own=state.groups?.[socket.id],hit=predicted?.firstHit==null?null:balls.find(b=>b.id===predicted.firstHit);
  const illegal=!!(own&&hit&&((own==="solid"&&hit.type==="stripe")||(own==="stripe"&&hit.type==="solid")));
  ctx.save();
+ if(state.mode==="fourball"&&!hit){
+  ctx.save();ctx.beginPath();ctx.moveTo(cue.x+ux*(R+3),cue.y+uy*(R+3));ctx.lineTo(cue.x+ux*150,cue.y+uy*150);ctx.strokeStyle="#b9f4d8c9";ctx.lineWidth=2;ctx.setLineDash([7,6]);ctx.shadowColor="#69e0b4";ctx.shadowBlur=6;ctx.stroke();ctx.restore();
+ }
  if(hit){
   // 900px table width is approximately 254cm: 11px is about 3cm.
   // Show the object-ball path, starting 3cm beyond the target ball.
@@ -152,7 +162,7 @@ function draw(){
  if(drag)drawAim();drawPlacement();
  const alpha=state?.shotInProgress?clamp((performance.now()-snapshotAt)/24,0,1):1;
  const displayBalls=balls.map((b,i)=>{const p=previousBalls[i]&&previousBalls[i].id===b.id?previousBalls[i]:b;return {...b,x:p.x+(b.x-p.x)*alpha,y:p.y+(b.y-p.y)*alpha}});
- for(const b of displayBalls){const prev=lastDrawPositions[b.id];if(prev){const dx=b.x-prev.x,dy=b.y-prev.y,dist=Math.hypot(dx,dy);if(dist>.01)rollAngles[b.id]=(rollAngles[b.id]||0)+dist/R*(dy<0?-1:1)}lastDrawPositions[b.id]={x:b.x,y:b.y};}
+ for(const b of displayBalls){const prev=lastDrawPositions[b.id];if(prev){const dx=b.x-prev.x,dy=b.y-prev.y,dist=Math.hypot(dx,dy);if(dist>.01)rollAngles[b.id]=(rollAngles[b.id]||0)+dist/R}lastDrawPositions[b.id]={x:b.x,y:b.y};}
  displayBalls.forEach(drawBall);drawResult();
  // Keep rendering between server snapshots so movement stays smooth at the display refresh rate.
  if(state?.shotInProgress)raf=requestAnimationFrame(draw);
