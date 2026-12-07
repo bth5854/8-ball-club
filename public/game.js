@@ -109,7 +109,13 @@ function predict(angle,power){
  const cueId=state?.mode==="fourball"?(state.cueByPlayer?.[socket.id]??0):0;const cue=balls.find(b=>b.id===cueId);if(!cue||cue.pocketed)return null;
  const dx=Math.cos(angle),dy=Math.sin(angle);let best=null,bestT=Infinity;
  for(const b of balls){if(b.id===cueId||b.pocketed||(state?.mode==="fourball"&&b.id===3-cueId))continue;const ox=b.x-cue.x,oy=b.y-cue.y,t=ox*dx+oy*dy;if(t<=0)continue;const perp=Math.abs(ox*dy-oy*dx);if(perp<=R*2){const hit=t-Math.sqrt(Math.max(0,(R*2)**2-perp**2));if(hit<bestT){bestT=hit;best=b}}}
- return {firstHit:best?best.id:null};
+ if(!best)return {firstHit:null,cuePath:null,objectPath:null};
+ const nx=best.x-cue.x,ny=best.y-cue.y,nd=Math.hypot(nx,ny)||1,nux=nx/nd,nuy=ny/nd;
+ const contact=Math.max(0,bestT),cx=cue.x+dx*contact,cy=cue.y+dy*contact;
+ const normalSpeed=dx*nux+dy*nuy;
+ let tx=dx-normalSpeed*nux,ty=dy-normalSpeed*nuy,tl=Math.hypot(tx,ty);
+ if(tl>.08){tx/=tl;ty/=tl}else{tx=ty=0}
+ return {firstHit:best.id,cuePath:{x:cx,y:cy,dx:tx,dy:ty},objectPath:{x:best.x+nux*(R*2),y:best.y+nuy*(R*2),dx:nux,dy:nuy}};
 }
 function strokePath(points,color,width,dash){if(!points||points.length<2)return;ctx.save();ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash||[]);ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke();ctx.restore()}
 function drawAim(){
@@ -126,35 +132,27 @@ function drawAim(){
   ctx.lineTo(cue.x+ux*rayEnd,cue.y+uy*rayEnd);ctx.strokeStyle="#b9f4d8e8";ctx.lineWidth=2.3;ctx.setLineDash([7,6]);ctx.shadowColor="#69e0b4";ctx.shadowBlur=7;ctx.stroke();ctx.restore();
  }
  if(hit){
-  // 900px table width is approximately 254cm: 11px is about 3cm.
-  // Show the object-ball path, starting 3cm beyond the target ball.
-  const lead=R+11,sx=hit.x+ux*lead,sy=hit.y+uy*lead;
-  // If a cushion is close, extend the guide to it and show a short reflected path.
-  const tx=ux>0?(850-sx)/ux:ux<0?(50-sx)/ux:Infinity;
-  const ty=uy>0?(450-sy)/uy:uy<0?(50-sy)/uy:Infinity;
-  const wallDist=Math.min(tx>0?tx:Infinity,ty>0?ty:Infinity);
-  const showBounce=Number.isFinite(wallDist)&&wallDist<170;
-  const travel=showBounce?wallDist:112,ex=sx+ux*travel,ey=sy+uy*travel;
-  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);
-  ctx.strokeStyle=illegal?"#ff5b62":"#8df0bd";ctx.lineWidth=2.6;ctx.lineCap="round";
-  ctx.setLineDash([7,5]);ctx.shadowColor=illegal?"#ff3949":"#72f0a5";ctx.shadowBlur=7;ctx.stroke();
-  if(showBounce){
-   const hitX=tx<=ty,hitY=ty<=tx,rx=hitX?-ux:ux,ry=hitY?-uy:uy;
-   const bounceLen=58;
-   ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex+rx*bounceLen,ey+ry*bounceLen);
-   ctx.strokeStyle=illegal?"rgba(255,91,98,.58)":"rgba(141,240,189,.62)";
-   ctx.lineWidth=2;ctx.setLineDash([4,5]);ctx.shadowBlur=3;ctx.stroke();
-   ctx.setLineDash([]);ctx.shadowBlur=0;ctx.beginPath();ctx.arc(ex,ey,3.2,0,Math.PI*2);
-   ctx.fillStyle=illegal?"#ff9a9f":"#d5ffe8";ctx.fill();
+  // 11 canvas pixels are approximately 3cm on this table.
+  const guideLength=11,guide=predicted;
+  if(guide?.cuePath&&Math.hypot(guide.cuePath.dx,guide.cuePath.dy)>.05){
+   const p=guide.cuePath,ex=p.x+p.dx*guideLength,ey=p.y+p.dy*guideLength;
+   const hitDistance=Math.hypot(hit.x-cue.x,hit.y-cue.y)-R;
+   ctx.beginPath();ctx.moveTo(cue.x+ux*hitDistance,cue.y+uy*hitDistance);ctx.lineTo(p.x,p.y);
+   ctx.strokeStyle="#f4f0c2";ctx.lineWidth=2.1;ctx.setLineDash([5,4]);ctx.shadowColor="#f5e7a1";ctx.shadowBlur=5;ctx.stroke();
+   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(ex,ey);ctx.strokeStyle="#f4f0c2";ctx.lineWidth=2.6;ctx.setLineDash([3,3]);ctx.stroke();
+   ctx.setLineDash([]);ctx.shadowBlur=0;ctx.beginPath();ctx.arc(p.x,p.y,2.7,0,Math.PI*2);ctx.fillStyle="#fff2b5";ctx.fill();
   }
-  ctx.setLineDash([]);ctx.shadowBlur=0;ctx.beginPath();ctx.arc(sx,sy,3,0,Math.PI*2);ctx.fillStyle=illegal?"#ff7278":"#baffd5";ctx.fill();
+  const op=guide?.objectPath||{x:hit.x+ux*(R*2),y:hit.y+uy*(R*2),dx:ux,dy:uy};
+  ctx.beginPath();ctx.moveTo(op.x,op.y);ctx.lineTo(op.x+op.dx*guideLength,op.y+op.dy*guideLength);
+  ctx.strokeStyle=illegal?"#ff7278":"#8df0bd";ctx.lineWidth=2.6;ctx.lineCap="round";ctx.setLineDash([3,3]);ctx.shadowColor=illegal?"#ff3949":"#72f0a5";ctx.shadowBlur=6;ctx.stroke();
+  ctx.setLineDash([]);ctx.shadowBlur=0;ctx.beginPath();ctx.arc(op.x,op.y,2.8,0,Math.PI*2);ctx.fillStyle=illegal?"#ff9a9f":"#d5ffe8";ctx.fill();
  }
  const back=R+pull+5,len=116,x1=cue.x-ux*back,y1=cue.y-uy*back,x2=x1-ux*len,y2=y1-uy*len;
  const grad=ctx.createLinearGradient(x2,y2,x1,y1);grad.addColorStop(0,"#b88a55");grad.addColorStop(.22,"#e5c18b");grad.addColorStop(.78,"#f0d6a5");grad.addColorStop(1,"#8b6039");
  ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x1,y1);ctx.strokeStyle=grad;ctx.lineWidth=5;ctx.lineCap="round";ctx.stroke();
  ctx.beginPath();ctx.moveTo(x1+ux*4,y1+uy*4);ctx.lineTo(x1+ux*10,y1+uy*10);ctx.strokeStyle="#f4eee0";ctx.lineWidth=2.5;ctx.stroke();ctx.restore();
- const pct=clamp(dist/130,0,1),power=localMax?16:clamp(dist*.12,1,16);
- ctx.save();rr(ctx,330,475,240,9,5);ctx.fillStyle="#071a12";ctx.fill();const pg=ctx.createLinearGradient(330,0,570,0);pg.addColorStop(0,"#8ccf8b");pg.addColorStop(1,"#e5d77a");rr(ctx,332,477,236*pct,5,3);ctx.fillStyle=pg;ctx.fill();ctx.fillStyle="#e9f4e8";ctx.font="700 10px sans-serif";ctx.textAlign="center";ctx.fillText("POWER · "+Math.round(power/16*100)+"%",450,468);ctx.restore();
+ const pct=clamp(dist/130,0,1),power=localMax?18:clamp(dist*.135,1,18);
+ ctx.save();rr(ctx,330,475,240,9,5);ctx.fillStyle="#071a12";ctx.fill();const pg=ctx.createLinearGradient(330,0,570,0);pg.addColorStop(0,"#8ccf8b");pg.addColorStop(1,"#e5d77a");rr(ctx,332,477,236*pct,5,3);ctx.fillStyle=pg;ctx.fill();ctx.fillStyle="#e9f4e8";ctx.font="700 10px sans-serif";ctx.textAlign="center";ctx.fillText("POWER · "+Math.round(power/18*100)+"%",450,468);ctx.restore();
 }
 function placementInvalid(p){return p.x<65||p.x>835||p.y<65||p.y>435||balls.some(b=>b.id!==(state?.cueByPlayer?.[socket.id]??0)&&!b.pocketed&&Math.hypot(p.x-b.x,p.y-b.y)<R*2+2)}
 function drawPlacement(){if(!state||state.ballInHand!==socket.id)return;ctx.save();ctx.strokeStyle="#a8f4d7aa";ctx.lineWidth=2;ctx.setLineDash([6,6]);rr(ctx,65,65,770,370,10);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#d9fff0";ctx.font="bold 13px sans-serif";ctx.textAlign="center";ctx.fillText("빈 곳을 클릭해 흰 공 배치",450,82);if(placementPoint){const p=placementPoint,invalid=placementInvalid(p);ctx.globalAlpha=.55;ctx.beginPath();ctx.arc(p.x,p.y,R,0,Math.PI*2);ctx.fillStyle=invalid?"#ff7272":"#f4fff8";ctx.fill();ctx.globalAlpha=1;ctx.setLineDash([3,3]);ctx.strokeStyle=invalid?"#ff9b9b":"#a8f4d7";ctx.lineWidth=2;ctx.stroke()}ctx.restore()}
@@ -173,10 +171,10 @@ function scheduleDraw(){if(!raf)raf=requestAnimationFrame(draw)}
 function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 function dragPoint(e){return point(e)}
 canvas.addEventListener("pointerdown",e=>{if(!state||state.status!=="playing"||state.turn!==socket.id||shotLocked)return;const p=point(e);if(state.ballInHand===socket.id){placementPoint=p;if(placementInvalid(p)){toast("테이블 안의 다른 공과 겹치지 않는 곳을 골라줘.");scheduleDraw();return}placementPoint=null;socket.emit("placeCue",p);scheduleDraw();return}const cueId=state.mode==="fourball"?(state.cueByPlayer?.[socket.id]??0):0;const cue=balls.find(b=>b.id===cueId);if(!cue||cue.pocketed||Math.hypot(p.x-cue.x,p.y-cue.y)>25)return;drag=true;start=p;current=p;predicted=null;try{canvas.setPointerCapture(e.pointerId)}catch{}scheduleDraw()});
-canvas.addEventListener("pointermove",e=>{if(!drag){if(state?.ballInHand===socket.id){placementPoint=point(e);scheduleDraw()}return}current=dragPoint(e);const dx=start.x-current.x,dy=start.y-current.y,dist=Math.hypot(dx,dy);predicted=dist>5?predict(Math.atan2(dy,dx),localMax?16:clamp(dist*.12,1,16)):null;scheduleDraw()});
+canvas.addEventListener("pointermove",e=>{if(!drag){if(state?.ballInHand===socket.id){placementPoint=point(e);scheduleDraw()}return}current=dragPoint(e);const dx=start.x-current.x,dy=start.y-current.y,dist=Math.hypot(dx,dy);predicted=dist>5?predict(Math.atan2(dy,dx),localMax?18:clamp(dist*.135,1,18)):null;scheduleDraw()});
 canvas.addEventListener("pointerleave",()=>{if(!drag){placementPoint=null;scheduleDraw()}});
 function cancelDrag(){if(!drag)return;drag=false;start=null;current=null;predicted=null;scheduleDraw()}
-function release(e){if(!drag)return;const p=dragPoint(e),dx=start.x-p.x,dy=start.y-p.y,dist=Math.hypot(dx,dy);drag=false;if(dist>5&&!shotLocked){shotLocked=true;socket.emit("shoot",{angle:Math.atan2(dy,dx),power:localMax?16:clamp(dist*.12,1,16)})}start=null;current=null;predicted=null;scheduleDraw()}
+function release(e){if(!drag)return;const p=dragPoint(e),dx=start.x-p.x,dy=start.y-p.y,dist=Math.hypot(dx,dy);drag=false;if(dist>5&&!shotLocked){shotLocked=true;socket.emit("shoot",{angle:Math.atan2(dy,dx),power:localMax?18:clamp(dist*.135,1,18)})}start=null;current=null;predicted=null;scheduleDraw()}
 canvas.addEventListener("pointerup",release);
 window.addEventListener("pointerup",release);
 canvas.addEventListener("pointercancel",cancelDrag);
