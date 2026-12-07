@@ -24,7 +24,7 @@ app.use(express.static(publicDir));
 const rooms = new Map(), W = 900, H = 500;
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 
-const R=12, FRICTION=.985, BALL_RESTITUTION=.94, RAIL_RESTITUTION=.88, STOP=.055, POCKETS=[[45,45,25],[450,40,22],[855,45,25],[45,455,25],[450,460,22],[855,455,25]];
+const R=12, FRICTION=.991, BALL_RESTITUTION=.96, RAIL_RESTITUTION=.94, STOP=.045, POCKETS=[[45,45,25],[450,40,22],[855,45,25],[45,455,25],[450,460,22],[855,455,25]];
 const code=()=>crypto.randomBytes(3).toString("hex").toUpperCase();
 function fourBallRack(){
  return [
@@ -74,10 +74,10 @@ function simulateShot(r, shooter, angle, power){
    if(b.pocketed)continue;
    b.x+=b.vx;b.y+=b.vy;b.vx*=FRICTION;b.vy*=FRICTION;
    if(Math.hypot(b.vx,b.vy)<STOP){b.vx=0;b.vy=0}else moving=true;
-   if(b.x<R+38){if(firstContact!==null)railAfterContact=true;b.x=R+38;const a=Math.atan2(Math.abs(b.vy),Math.abs(b.vx)+.0001);b.vx=Math.abs(b.vx)*clamp(RAIL_RESTITUTION-.08*Math.sin(a),.72,.9);b.vy*=.995}
-   if(b.x>W-R-38){if(firstContact!==null)railAfterContact=true;b.x=W-R-38;const a=Math.atan2(Math.abs(b.vy),Math.abs(b.vx)+.0001);b.vx=-Math.abs(b.vx)*clamp(RAIL_RESTITUTION-.08*Math.sin(a),.72,.9);b.vy*=.995}
-   if(b.y<R+38){if(firstContact!==null)railAfterContact=true;b.y=R+38;const a=Math.atan2(Math.abs(b.vx),Math.abs(b.vy)+.0001);b.vy=Math.abs(b.vy)*clamp(RAIL_RESTITUTION-.08*Math.sin(a),.72,.9);b.vx*=.995}
-   if(b.y>H-R-38){if(firstContact!==null)railAfterContact=true;b.y=H-R-38;const a=Math.atan2(Math.abs(b.vx),Math.abs(b.vy)+.0001);b.vy=-Math.abs(b.vy)*clamp(RAIL_RESTITUTION-.08*Math.sin(a),.72,.9);b.vx*=.995}
+   if(b.x<R+38){if(firstContact!==null)railAfterContact=true;b.x=R+38;const grazing=Math.abs(b.vy)/(Math.hypot(b.vx,b.vy)+.0001);b.vx=Math.abs(b.vx)*(RAIL_RESTITUTION-.055*grazing);b.vy*=.998}
+   if(b.x>W-R-38){if(firstContact!==null)railAfterContact=true;b.x=W-R-38;const grazing=Math.abs(b.vy)/(Math.hypot(b.vx,b.vy)+.0001);b.vx=-Math.abs(b.vx)*(RAIL_RESTITUTION-.055*grazing);b.vy*=.998}
+   if(b.y<R+38){if(firstContact!==null)railAfterContact=true;b.y=R+38;const grazing=Math.abs(b.vx)/(Math.hypot(b.vx,b.vy)+.0001);b.vy=Math.abs(b.vy)*(RAIL_RESTITUTION-.055*grazing);b.vx*=.998}
+   if(b.y>H-R-38){if(firstContact!==null)railAfterContact=true;b.y=H-R-38;const grazing=Math.abs(b.vx)/(Math.hypot(b.vx,b.vy)+.0001);b.vy=-Math.abs(b.vy)*(RAIL_RESTITUTION-.055*grazing);b.vx*=.998}
    if(r.mode!=="fourball")for(const [px,py,radius] of POCKETS){if(Math.hypot(b.x-px,b.y-py)<radius){b.pocketed=true;b.vx=b.vy=0;pocketed.push(b.id);break}}
   }
   for(let i=0;i<r.balls.length;i++)for(let j=i+1;j<r.balls.length;j++){
