@@ -52,7 +52,50 @@ function buildTable(){
  for(let i=0;i<5;i++){const y=105+i*72.5;for(const x of [29,871]){c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillStyle="#e7c89c";c.fillRect(-3,-3,6,6);c.restore()}}
  pockets.forEach(([x,y])=>{const g=c.createRadialGradient(x-4,y-5,2,x,y,23);g.addColorStop(0,"#020706");g.addColorStop(.7,"#070e0c");g.addColorStop(1,"#263a30");c.beginPath();c.arc(x,y,22,0,Math.PI*2);c.fillStyle=g;c.fill();c.strokeStyle="#b18a5d";c.lineWidth=2;c.stroke()});
 }buildTable();
-function drawBall(b){if(b.pocketed)return;ctx.save();if(state?.groups?.[socket.id]&&b.id!==0&&((state.groups[socket.id]==="solid"&&b.type==="solid")||(state.groups[socket.id]==="stripe"&&b.type==="stripe"))){ctx.beginPath();ctx.arc(b.x,b.y,R+4,0,Math.PI*2);ctx.strokeStyle="#72f0a5";ctx.lineWidth=2.5;ctx.shadowColor="#45f58b";ctx.shadowBlur=8;ctx.stroke();ctx.shadowBlur=0;}ctx.shadowColor="#00150d";ctx.shadowBlur=5;ctx.shadowOffsetY=2;const g=ctx.createRadialGradient(b.x-4,b.y-5,1,b.x,b.y,R+1),base=colors[b.type]||"#eee";if(b.type==="stripe"||b.type==="cue"){g.addColorStop(0,"#fff");g.addColorStop(.7,b.type==="cue"?"#f2f0e8":"#f4f1e8");g.addColorStop(1,"#c9c9c1")}else{g.addColorStop(0,"#fff0b2");g.addColorStop(.3,base);g.addColorStop(1,b.type==="eight"?"#030405":"#17202a")}ctx.beginPath();ctx.arc(b.x,b.y,R,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.shadowColor="transparent";ctx.lineWidth=.8;ctx.strokeStyle="#ffffffaa";ctx.stroke();if(b.type==="stripe"){ctx.beginPath();ctx.arc(b.x,b.y,6.7,0,Math.PI*2);ctx.fillStyle="#f7f6ed";ctx.fill()}/* Subtle rolling seam: rotates with the ball velocity, without adding physics or network work. */const vx=b.vx||0,vy=b.vy||0,speed=Math.hypot(vx,vy),spinAngle=Math.atan2(vy,vx)+(performance.now()*.0018*Math.min(1,speed/5));ctx.save();ctx.translate(b.x,b.y);ctx.rotate(spinAngle);ctx.beginPath();ctx.ellipse(0,0,R*.84,R*.25,0,0,Math.PI*2);ctx.strokeStyle=`rgba(255,255,255,${speed>.12?.20:.09})`;ctx.lineWidth=.8;ctx.stroke();ctx.beginPath();ctx.ellipse(0,0,R*.68,R*.16,0,Math.PI*.12,Math.PI*.88);ctx.strokeStyle="rgba(5,18,13,.13)";ctx.lineWidth=.7;ctx.stroke();ctx.restore();if(b.id!==0){ctx.beginPath();ctx.arc(b.x,b.y,4.5,0,Math.PI*2);ctx.fillStyle="#f7f5eb";ctx.fill();ctx.fillStyle="#172019";ctx.font="bold 6px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(b.id,b.x,b.y+.2)}ctx.beginPath();ctx.ellipse(b.x-3.5,b.y-4,2.5,1.4,-.5,0,Math.PI*2);ctx.fillStyle="#ffffff99";ctx.fill();ctx.restore()}
+function drawBall(b){
+ if(b.pocketed)return;
+ ctx.save();
+ const vx=b.vx||0,vy=b.vy||0,speed=Math.hypot(vx,vy);
+ const spinAngle=Math.atan2(vy,vx)+(performance.now()*.0022*Math.min(1,speed/5));
+ // Player's target balls get a restrained halo so they remain easy to identify.
+ if(state?.groups?.[socket.id]&&b.id!==0&&((state.groups[socket.id]==="solid"&&b.type==="solid")||(state.groups[socket.id]==="stripe"&&b.type==="stripe"))){
+  ctx.beginPath();ctx.arc(b.x,b.y,R+4,0,Math.PI*2);ctx.strokeStyle="#72f0a5";ctx.lineWidth=2.2;ctx.shadowColor="#45f58b";ctx.shadowBlur=9;ctx.stroke();ctx.shadowBlur=0;
+ }
+ // Soft contact shadow and polished outer shell.
+ ctx.beginPath();ctx.ellipse(b.x+1.5,b.y+3.2,R*.98,R*.82,0,0,Math.PI*2);ctx.fillStyle="#00110dcc";ctx.fill();
+ const base=colors[b.type]||"#eee";
+ const ballGrad=ctx.createRadialGradient(b.x-4.5,b.y-5.5,1,b.x+1,b.y+1,R+1);
+ if(b.type==="cue"||b.type==="stripe"){
+  ballGrad.addColorStop(0,"#ffffff");ballGrad.addColorStop(.58,"#f4f2e9");ballGrad.addColorStop(.88,"#d8d8d0");ballGrad.addColorStop(1,"#858d89");
+ }else{
+  ballGrad.addColorStop(0,b.type==="eight"?"#62676d":"#fff0bb");
+  ballGrad.addColorStop(.28,base);ballGrad.addColorStop(.78,base);ballGrad.addColorStop(1,b.type==="eight"?"#020407":"#343b40");
+ }
+ ctx.beginPath();ctx.arc(b.x,b.y,R,0,Math.PI*2);ctx.fillStyle=ballGrad;ctx.shadowColor="#0009";ctx.shadowBlur=3;ctx.fill();ctx.shadowBlur=0;
+ // Numbered stripes are clipped to the sphere and rotate as the ball rolls.
+ if(b.type==="stripe"){
+  ctx.save();ctx.beginPath();ctx.arc(b.x,b.y,R-.25,0,Math.PI*2);ctx.clip();
+  ctx.translate(b.x,b.y);ctx.rotate(spinAngle);
+  const stripeColor= b.id===9?"#f2c94c":b.id===10?"#397bc2":b.id===11?"#bd3c42":b.id===12?"#7651a4":b.id===13?"#e88c32":b.id===14?"#319b68":"#a53c83";
+  ctx.fillStyle=stripeColor;ctx.fillRect(-R-2,-R*.43,R*2+4,R*.86);
+  ctx.restore();
+ }
+ // Thin reflective rim gives the ball a rounded, lacquered finish.
+ ctx.beginPath();ctx.arc(b.x,b.y,R-.45,0,Math.PI*2);ctx.strokeStyle="#ffffffa8";ctx.lineWidth=.65;ctx.stroke();
+ if(b.id!==0){
+  ctx.beginPath();ctx.arc(b.x,b.y,5.1,0,Math.PI*2);ctx.fillStyle="#fffdf5";ctx.fill();
+  ctx.fillStyle="#172019";ctx.font="900 6.5px Arial,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(b.id,b.x,b.y+.25);
+ }
+ // Moving curved reflections add a subtle rolling cue without changing physics.
+ ctx.save();ctx.translate(b.x,b.y);ctx.rotate(spinAngle);
+ ctx.beginPath();ctx.ellipse(0,0,R*.88,R*.22,0,0,Math.PI*2);ctx.strokeStyle=`rgba(255,255,255,${speed>.12?.24:.11})`;ctx.lineWidth=.8;ctx.stroke();
+ ctx.beginPath();ctx.ellipse(0,0,R*.72,R*.13,0,Math.PI*.12,Math.PI*.88);ctx.strokeStyle="rgba(5,18,13,.14)";ctx.lineWidth=.7;ctx.stroke();
+ ctx.restore();
+ // Crisp studio highlight.
+ const shine=ctx.createRadialGradient(b.x-5,b.y-6,.2,b.x-4,b.y-5,5.5);shine.addColorStop(0,"#ffffffed");shine.addColorStop(1,"#ffffff00");
+ ctx.beginPath();ctx.arc(b.x-4,b.y-4,5.5,0,Math.PI*2);ctx.fillStyle=shine;ctx.fill();
+ ctx.restore();
+}
 function predict(angle,power){
  const cue=balls.find(b=>b.id===0);if(!cue||cue.pocketed)return null;
  const dx=Math.cos(angle),dy=Math.sin(angle);let best=null,bestT=Infinity;
@@ -113,7 +156,7 @@ function draw(){
 }
 function scheduleDraw(){if(!raf)raf=requestAnimationFrame(draw)}
 function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
-function dragPoint(e){const p=point(e);return{x:clamp(p.x,40,860),y:clamp(p.y,40,460)}}
+function dragPoint(e){return point(e)}
 canvas.addEventListener("pointerdown",e=>{if(!state||state.status!=="playing"||state.turn!==socket.id||shotLocked)return;const p=point(e);if(state.ballInHand===socket.id){placementPoint=p;if(placementInvalid(p)){toast("테이블 안의 다른 공과 겹치지 않는 곳을 골라줘.");scheduleDraw();return}placementPoint=null;socket.emit("placeCue",p);scheduleDraw();return}const cue=balls.find(b=>b.id===0);if(!cue||cue.pocketed||Math.hypot(p.x-cue.x,p.y-cue.y)>25)return;drag=true;start=p;current=p;predicted=null;try{canvas.setPointerCapture(e.pointerId)}catch{}scheduleDraw()});
 canvas.addEventListener("pointermove",e=>{if(!drag){if(state?.ballInHand===socket.id){placementPoint=point(e);scheduleDraw()}return}current=dragPoint(e);const dx=start.x-current.x,dy=start.y-current.y,dist=Math.hypot(dx,dy);predicted=dist>5?predict(Math.atan2(dy,dx),localMax?16:clamp(dist*.12,1,16)):null;scheduleDraw()});
 canvas.addEventListener("pointerleave",()=>{if(!drag){placementPoint=null;scheduleDraw()}});
