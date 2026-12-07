@@ -58,3 +58,5 @@ button:focus-visible,input:focus-visible{outline:2px solid #80ebc4;outline-offse
 
 /* Clear feedback for actions waiting on the other player. */
 button:disabled{opacity:.52;cursor:not-allowed;filter:saturate(.55);transform:none!important;box-shadow:none!important}
+
+select{display:block;width:100%;margin-top:8px;background:#0b141a;border:1px solid #40545d;border-radius:11px;padding:14px;color:#fff;font:500 14px "Noto Sans KR";outline:none}select:focus{border-color:var(--mint);box-shadow:0 0 0 3px #69e0b41c}
