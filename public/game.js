@@ -133,7 +133,7 @@ function drawAim(){
  }
  if(hit){
   // 11 canvas pixels are approximately 3cm on this table.
-  const guideLength=11,guide=predicted;
+  const guideLength=27.5,guide=predicted; // 수구의 충돌 후 표시선만 2.5배
   if(guide?.cuePath&&Math.hypot(guide.cuePath.dx,guide.cuePath.dy)>.05){
    const p=guide.cuePath,ex=p.x+p.dx*guideLength,ey=p.y+p.dy*guideLength;
    const hitDistance=Math.hypot(hit.x-cue.x,hit.y-cue.y)-R;
