@@ -1,6 +1,6 @@
 const socket=io({transports:["websocket","polling"],upgrade:true}),$=id=>document.getElementById(id),canvas=$("table"),ctx=canvas.getContext("2d",{alpha:false,desynchronized:true});
 const W=900,H=500,R=12,pockets=[[45,45],[450,40],[855,45],[45,455],[450,460],[855,455]],colors={cue:"#f7f7ef",yellowCue:"#f1c84b",red:"#d83b3b",eight:"#17191d",solid:"#e9b949",stripe:"#4b91d2"};
-let state=null,code=null,balls=[],previousBalls=[],snapshotAt=0,rollAngles={},lastDrawPositions={},tableMode=null,drag=false,start=null,current=null,placementPoint=null,shotLocked=false,raf=0,predicted=null,localMax=false,visualEffects=[],shotFeedback=null,audioContext=null;
+let state=null,code=null,balls=[],previousBalls=[],snapshotAt=0,rollAngles={},lastDrawPositions={},tableMode=null,drag=false,start=null,current=null,placementPoint=null,shotLocked=false,raf=0,predicted=null,localMax=false,visualEffects=[],shotFeedback=null,audioContext=null,collisionCooldown={};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const isLocal=["localhost","127.0.0.1","::1"].includes(location.hostname);
 if(isLocal){$("localTools").classList.remove("hidden");$("maxPower").addEventListener("change",e=>localMax=e.target.checked)}
@@ -20,7 +20,10 @@ socket.on("roomClosed",()=>{$("game").classList.add("hidden");$("lobby").classLi
 socket.on("state",s=>{
  state=s;code=s.code;previousBalls=balls.length?balls.map(b=>({...b})):s.balls.map(b=>({...b}));
  // 서버 스냅샷에서 새로 포켓된 공을 찾아 포켓 연출을 한 번만 생성한다.
- for(const old of previousBalls){const now=s.balls.find(b=>b.id===old.id);if(now?.pocketed&&!old.pocketed){const pocket=pockets.reduce((best,p)=>Math.hypot(p[0]-old.x,p[1]-old.y)<Math.hypot(best[0]-old.x,best[1]-old.y)?p:best,pockets[0]);visualEffects.push({type:"pocket",x:old.x,y:old.y,tx:pocket[0],ty:pocket[1],born:performance.now(),id:old.id});}}
+ const nowTime=performance.now();
+ for(const old of previousBalls){const now=s.balls.find(b=>b.id===old.id);if(now?.pocketed&&!old.pocketed){const pocket=pockets.reduce((best,p)=>Math.hypot(p[0]-old.x,p[1]-old.y)<Math.hypot(best[0]-old.x,best[1]-old.y)?p:best,pockets[0]);visualEffects.push({type:"pocket",x:old.x,y:old.y,tx:pocket[0],ty:pocket[1],born:nowTime,id:old.id});playEffectTone(72,.19,.055);}}
+ // 공끼리 새롭게 접촉한 순간에만 작은 충돌 링과 소리를 재생한다.
+ if(s.shotInProgress&&previousBalls.length){for(let i=0;i<s.balls.length;i++)for(let j=i+1;j<s.balls.length;j++){const a=s.balls[i],b=s.balls[j],pa=previousBalls.find(v=>v.id===a.id),pb=previousBalls.find(v=>v.id===b.id);if(!pa||!pb||a.pocketed||b.pocketed)continue;const beforeD=Math.hypot(pa.x-pb.x,pa.y-pb.y),afterD=Math.hypot(a.x-b.x,a.y-b.y);if(beforeD>24.7&&afterD<=24.7){const key=[a.id,b.id].join("-");if(!collisionCooldown[key]||nowTime-collisionCooldown[key]>110){collisionCooldown[key]=nowTime;const x=(a.x+b.x)/2,y=(a.y+b.y)/2;visualEffects.push({type:"impact",x,y,tx:x,ty:y,born:nowTime,id:a.id});playEffectTone(190,.075,.025);}}}}
  balls=s.balls.map(b=>({...b}));snapshotAt=performance.now();shotLocked=!!s.shotInProgress;
  $("lobby").classList.add("hidden");$("game").classList.remove("hidden");$("codeLabel").textContent=code;
  const me=s.players.find(p=>p.id===socket.id),op=s.players.find(p=>p.id!==socket.id),mine=s.turn===socket.id;
@@ -190,11 +193,12 @@ function draw(){
  if(state?.shotInProgress||visualEffects.length||shotFeedback)raf=requestAnimationFrame(draw);
 }
 function drawVisualEffects(){
- const now=performance.now();visualEffects=visualEffects.filter(e=>now-e.born<520);
- for(const e of visualEffects){const t=clamp((now-e.born)/520,0,1);ctx.save();ctx.globalAlpha=1-t;const x=e.x+(e.tx-e.x)*t*.72,y=e.y+(e.ty-e.y)*t*.72;ctx.beginPath();ctx.arc(x,y,R*(1-t*.78),0,Math.PI*2);ctx.fillStyle=e.id===8?"#34383d":e.id===1||e.id===2?"#d83b3b":"#e8d49a";ctx.shadowColor="#fff0b0";ctx.shadowBlur=10*(1-t);ctx.fill();ctx.beginPath();ctx.arc(e.tx,e.ty,7+18*t,0,Math.PI*2);ctx.strokeStyle="#f5dba8";ctx.lineWidth=2;ctx.stroke();ctx.restore();}
+ const now=performance.now();visualEffects=visualEffects.filter(e=>now-e.born<(e.type==="impact"?230:520));
+ for(const e of visualEffects){const t=clamp((now-e.born)/(e.type==="impact"?230:520),0,1);ctx.save();ctx.globalAlpha=1-t;const x=e.x+(e.tx-e.x)*t*.72,y=e.y+(e.ty-e.y)*t*.72;if(e.type==="impact"){ctx.beginPath();ctx.arc(x,y,4+14*t,0,Math.PI*2);ctx.strokeStyle="#fff0b6";ctx.lineWidth=2.2*(1-t)+.5;ctx.shadowColor="#fff0b6";ctx.shadowBlur=9;ctx.stroke();}else{ctx.beginPath();ctx.arc(x,y,R*(1-t*.78),0,Math.PI*2);ctx.fillStyle=e.id===8?"#34383d":e.id===1||e.id===2?"#d83b3b":"#e8d49a";ctx.shadowColor="#fff0b0";ctx.shadowBlur=10*(1-t);ctx.fill();ctx.beginPath();ctx.arc(e.tx,e.ty,7+18*t,0,Math.PI*2);ctx.strokeStyle="#f5dba8";ctx.lineWidth=2;ctx.stroke();}ctx.restore();}
 }
 function drawShotFeedback(){if(!shotFeedback)return;const t=(performance.now()-shotFeedback.born)/190;if(t>=1){shotFeedback=null;return;}const cue=balls.find(b=>b.id===shotFeedback.cueId);if(!cue)return;const a=shotFeedback.angle,ux=Math.cos(a),uy=Math.sin(a),back=(1-t)*Math.min(17,5+shotFeedback.power*.65);ctx.save();ctx.globalAlpha=1-t;ctx.beginPath();ctx.moveTo(cue.x-ux*(R+back),cue.y-uy*(R+back));ctx.lineTo(cue.x-ux*(R+back+76),cue.y-uy*(R+back+76));ctx.strokeStyle="#e9c58f";ctx.lineWidth=5;ctx.lineCap="round";ctx.shadowColor="#ffd99c";ctx.shadowBlur=7;ctx.stroke();ctx.restore();}
-function playCueImpact(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioContext)audioContext=new AC();if(audioContext.state==="suspended")audioContext.resume();const osc=audioContext.createOscillator(),gain=audioContext.createGain(),now=audioContext.currentTime;osc.type="triangle";osc.frequency.setValueAtTime(125,now);osc.frequency.exponentialRampToValueAtTime(48,now+.085);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.11,now+.006);gain.gain.exponentialRampToValueAtTime(.0001,now+.11);osc.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+.12);}catch{}}
+function playEffectTone(freq,duration,volume){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioContext)audioContext=new AC();if(audioContext.state==="suspended")audioContext.resume();const osc=audioContext.createOscillator(),gain=audioContext.createGain(),now=audioContext.currentTime;osc.type="triangle";osc.frequency.setValueAtTime(freq,now);osc.frequency.exponentialRampToValueAtTime(Math.max(35,freq*.48),now+duration);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(volume,now+.004);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);osc.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+duration+.01);}catch{}}
+function playCueImpact(){playEffectTone(125,.11,.11)}
 function scheduleDraw(){if(!raf)raf=requestAnimationFrame(draw)}
 function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 function dragPoint(e){return point(e)}
