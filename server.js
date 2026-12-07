@@ -27,10 +27,10 @@ const R=12, FRICTION=.985, BALL_RESTITUTION=.94, RAIL_RESTITUTION=.88, STOP=.055
 const code=()=>crypto.randomBytes(3).toString("hex").toUpperCase();
 function fourBallRack(){
  return [
-  {id:0,x:245,y:250,vx:0,vy:0,r:R,type:"cue",pocketed:false},
+  {id:0,x:245,y:220,vx:0,vy:0,r:R,type:"cue",pocketed:false},
   {id:1,x:610,y:220,vx:0,vy:0,r:R,type:"red",pocketed:false},
   {id:2,x:610,y:280,vx:0,vy:0,r:R,type:"red",pocketed:false},
-  {id:3,x:245,y:310,vx:0,vy:0,r:R,type:"yellowCue",pocketed:false}
+  {id:3,x:245,y:280,vx:0,vy:0,r:R,type:"yellowCue",pocketed:false}
  ];
 }
 function rack(){
