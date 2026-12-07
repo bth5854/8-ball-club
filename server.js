@@ -88,6 +88,8 @@ function simulateShot(r, shooter, angle, power){
     if(r.mode==="fourball"){if(a.id===cueId&&b.id===3-cueId){opponentCueHit=true}else if(b.id===cueId&&a.id===3-cueId){opponentCueHit=true}else if(a.id===cueId&&[1,2].includes(b.id)){redHits.add(b.id)}else if(b.id===cueId&&[1,2].includes(a.id)){redHits.add(a.id)}}
     const nx=dx/d,ny=dy/d,overlap=2*R-d,correction=(overlap/2)+.01;a.x-=nx*correction;a.y-=ny*correction;b.x+=nx*correction;b.y+=ny*correction;const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel>0){const impulse=rel*(1+BALL_RESTITUTION)/2;a.vx-=impulse*nx;a.vy-=impulse*ny;b.vx+=impulse*nx;b.vy+=impulse*ny}}
   }
+  // 충돌 처리로 정지한 공이 다시 움직일 수 있으므로, 모든 충돌이 끝난 뒤 속도를 다시 확인한다.
+  moving=r.balls.some(b=>!b.pocketed&&Math.hypot(b.vx,b.vy)>=STOP);
   steps++;
   if(moving&&steps<1800){setTimeout(tick,16); send(r);return}
   finish();
@@ -142,11 +144,14 @@ function simulateShot(r, shooter, angle, power){
 }
 io.on("connection",socket=>{
  socket.on("createRoom",name=>{
+  if(roomFor(socket))return socket.emit("errorMessage","이미 방에 참가 중이야. 먼저 로비로 나가줘.");
   const opts=typeof name==="object"&&name?name:{name,mode:"eight"};const mode=opts.mode==="fourball"?"fourball":"eight";
   const c=code(),r={code:c,mode,scores:{},cueByPlayer:{[socket.id]:0},players:[socket.id],names:{[socket.id]:String(opts.name||"플레이어 1").slice(0,12)},balls:mode==="fourball"?fourBallRack():rack(),turn:socket.id,status:"waiting",winner:null,groups:{},assigned:false,ballInHand:null,rematchVotes:[],shotInProgress:false,notice:"친구가 입장하면 게임이 시작돼."};
   rooms.set(c,r);socket.join(c);send(r);
  });
- socket.on("joinRoom",({code:c,name})=>{
+ socket.on("joinRoom",payload=>{
+  if(roomFor(socket))return socket.emit("errorMessage","이미 방에 참가 중이야. 먼저 로비로 나가줘.");
+  const {code:c,name}=payload&&typeof payload==="object"?payload:{};
   const r=rooms.get(String(c||"").toUpperCase());
   if(!r)return socket.emit("errorMessage","방 코드를 찾을 수 없어.");
   if(r.players.length>=2)return socket.emit("errorMessage","이미 두 명이 플레이 중이야.");
@@ -161,6 +166,12 @@ io.on("connection",socket=>{
   startTurnTimer(r);
   r.notice=r.mode==="fourball"?"게임 시작! 내 수구로 빨간 공 두 개를 맞혀 득점해 봐.":"게임 시작! 흰 공을 당겨서 쳐 봐.";
   send(r);});
+ socket.on("leaveRoom",()=>{
+  const r=roomFor(socket);if(!r)return;
+  stopTurnTimer(r);rooms.delete(r.code);
+  io.to(r.code).emit("roomClosed");
+  for(const id of r.players){const member=io.sockets.sockets.get(id);if(member)member.leave(r.code)}
+ });
  socket.on("requestRematch",()=>{
   const r=roomFor(socket);
   if(!r||r.status!=="finished"||r.players.length!==2)return;
