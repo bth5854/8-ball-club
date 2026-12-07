@@ -3,6 +3,7 @@ const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
 const crypto = require("crypto");
+const path = require("path");
 
 const app = express();
 const server = http.createServer(app);
@@ -13,8 +14,12 @@ app.get("/healthz", (req, res) => {
  res.status(200).send("OK");
 });
 
-// 정적 파일 제공
-app.use(express.static("public"));
+// 정적 파일 제공: 실행 디렉터리가 달라도 server.js 위치 기준으로 public 폴더를 찾음
+const publicDir = path.join(__dirname, "public");
+app.get("/", (req, res) => {
+ res.sendFile(path.join(publicDir, "index.html"));
+});
+app.use(express.static(publicDir));
 
 const rooms = new Map(), W = 900, H = 500;
 
