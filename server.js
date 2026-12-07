@@ -169,7 +169,7 @@ io.on("connection",socket=>{
  socket.on("leaveRoom",()=>{
   const r=roomFor(socket);if(!r)return;
   stopTurnTimer(r);rooms.delete(r.code);
-  io.to(r.code).emit("roomClosed");
+  io.to(r.code).except(socket.id).emit("roomClosed");
   for(const id of r.players){const member=io.sockets.sockets.get(id);if(member)member.leave(r.code)}
  });
  socket.on("requestRematch",()=>{
@@ -205,7 +205,7 @@ io.on("connection",socket=>{
   const r=roomFor(socket);if(!r)return;
   r.players=r.players.filter(id=>id!==socket.id);
   if(!r.players.length){stopTurnTimer(r);rooms.delete(r.code)}
-  else{stopTurnTimer(r);r.status="waiting";r.turn=r.players[0];r.rematchVotes=[];r.notice="상대가 나갔어. 방은 대기 상태야.";send(r)}
+  else{stopTurnTimer(r);r.status="waiting";r.turn=r.players[0];r.balls=r.mode==="fourball"?fourBallRack():rack();r.scores={};r.groups={};r.assigned=false;r.ballInHand=null;r.shotInProgress=false;r.winner=null;r.rematchVotes=[];r.cueByPlayer={[r.players[0]]:0};delete r.names[socket.id];r.notice="상대가 나갔어. 새 플레이어를 기다리는 중이야.";send(r)}
  });
 });
 const PORT=process.env.PORT||3000;server.listen(PORT, "0.0.0.0", () => {
